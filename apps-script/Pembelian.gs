@@ -661,10 +661,33 @@ function hitungRata_(sampaiTanggal) {
   var peta = petaItem_();
   var batasK = sampaiTanggal ? String(sampaiTanggal) + 'T23:59:59.999' : null;
   var pos = {};
-  function sel(k) { if (!pos[k]) pos[k] = { qty: 0, nilai: 0 }; return pos[k]; }
-  function rata(k) { var p = sel(k); if (p.qty > 0.0000001 && p.nilai !== 0) return p.nilai / p.qty; if (p.qty > 0.0000001) return 0; return peta[k] ? peta[k].harga : 0; }
-  function masuk(k, q, h) { if (q <= 0) return; var p = sel(k); p.qty += q; p.nilai += q * h; }
-  function keluar(k, q) { if (q <= 0) return 0; var p = sel(k), h = rata(k), n = q * h; p.qty -= q; p.nilai -= n; if (p.qty <= 0.0000001) { p.qty = 0; p.nilai = 0; } return n; }
+  /* v13.4: stok minus tidak lagi di-nol-kan. Dulu barang yang keluar melebihi posisi membuat posisi jadi 0, sehingga barang
+     masuk berikutnya dihitung penuh → nilai stok memuat barang yang tidak ada (laba jadi terlalu tinggi). Sekarang kekurangan
+     dicatat per item (`kurang` kg + `nilaiKurang` taksiran) dan DILUNASI dulu oleh barang masuk berikutnya. Jadi selalu:
+       stok kg = qty − kurang  (= hitungStokSemua_)      nilai stok = nilai − nilaiKurang
+     Selisih harga antara taksiran dan harga barang yang melunasi masuk COGS periode itu (rumus periodik). */
+  function sel(k) { if (!pos[k]) pos[k] = { qty: 0, nilai: 0, kurang: 0, nilaiKurang: 0, akhir: 0 }; return pos[k]; }
+  /* harga keluar: rata-rata posisi; posisi kosong / minus → rata-rata terakhir yang diketahui, baru harga master */
+  function rata(k) { var p = sel(k); if (p.qty > 0.0000001 && p.nilai !== 0) return p.nilai / p.qty; if (p.qty > 0.0000001) return 0; return p.akhir || (peta[k] ? peta[k].harga : 0) || 0; }
+  function masuk(k, q, h) {
+    if (q <= 0) return; var p = sel(k);
+    if (p.kurang > 0.0000001) {                      // stok sedang minus: lunasi kekurangan dulu
+      var s = Math.min(q, p.kurang), hk = p.nilaiKurang / p.kurang;
+      p.kurang -= s; p.nilaiKurang -= s * hk;
+      if (p.kurang <= 0.0000001) { p.kurang = 0; p.nilaiKurang = 0; }
+      q -= s; if (q <= 0.0000001) return;
+    }
+    p.qty += q; p.nilai += q * h;
+    if (p.nilai > 0) p.akhir = p.nilai / p.qty;
+  }
+  function keluar(k, q) {
+    if (q <= 0) return 0; var p = sel(k), h = rata(k);
+    var ada = Math.min(q, Math.max(p.qty, 0)), kurang = q - ada, n = ada * h;
+    if (ada > 0) { p.qty -= ada; p.nilai -= n; if (p.qty <= 0.0000001) { p.qty = 0; p.nilai = 0; } }
+    if (h > 0) p.akhir = h;
+    if (kurang > 0.0000001) { p.kurang += kurang; p.nilaiKurang += kurang * h; n += kurang * h; }
+    return n;
+  }
 
   Object.keys(peta).forEach(function (k) { masuk(k, peta[k].awal || 0, peta[k].harga || 0); });
 
@@ -756,7 +779,12 @@ function hitungRata_(sampaiTanggal) {
         break;
     }
   });
-  Object.keys(pos).forEach(function (k) { pos[k].rata = pos[k].qty > 0.0000001 ? pos[k].nilai / pos[k].qty : (peta[k] ? peta[k].harga : 0); });
+  Object.keys(pos).forEach(function (k) {
+    var p = pos[k];
+    p.rata = p.qty > 0.0000001 ? p.nilai / p.qty : (p.akhir || (peta[k] ? peta[k].harga : 0) || 0);
+    p.stok = p.qty - p.kurang;                       // kg bersih (bisa minus) — sama dengan hitungStokSemua_
+    p.nilaiBersih = p.nilai - p.nilaiKurang;         // nilai stok bersih (minus kalau stoknya minus)
+  });
   return { pos: pos, biaya: biaya, nilaiDaur: nilaiDaur, proses: proses };
 }
 
@@ -764,6 +792,7 @@ function hitungRata_(sampaiTanggal) {
 function hargaRataItem_(rata, kode, peta) {
   var p = rata.pos[kode];
   if (p && p.qty > 0.0000001) return p.nilai / p.qty;
+  if (p && p.akhir > 0) return p.akhir;              // v13.4: stok kosong / minus → rata-rata terakhir
   return peta && peta[kode] ? peta[kode].harga : 0;
 }
 
@@ -775,10 +804,10 @@ function laporanNilaiStok(ident) {
   var daftar = [], tot = { qty: 0, nilai: 0 };
   Object.keys(pos).forEach(function (k) {
     var p = pos[k];
-    if (p.qty <= 0.0001) return;
+    if (Math.abs(p.stok) <= 0.0001) return;          // v13.4: stok minus ikut tampil (kg & nilai minus) supaya total = nilai stok laporan bulanan
     daftar.push({ kode: k, nama: peta[k] ? peta[k].nama : k, kategori: peta[k] ? peta[k].kategori : '',
-                  qty: bulat_(p.qty, 2), total: bulat_(p.qty, 2), nilai: bulat_(p.nilai, 0), rata: bulat_(p.rata, 0) });
-    tot.qty += p.qty; tot.nilai += p.nilai;
+                  qty: bulat_(p.stok, 2), total: bulat_(p.stok, 2), nilai: bulat_(p.nilaiBersih, 0), rata: bulat_(p.rata, 0) });
+    tot.qty += p.stok; tot.nilai += p.nilaiBersih;
   });
   daftar.sort(function (a, b) { return b.nilai - a.nilai; });
   tot.qty = bulat_(tot.qty, 2); tot.nilai = bulat_(tot.nilai, 0);

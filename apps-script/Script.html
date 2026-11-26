@@ -103,6 +103,15 @@ var T = {
     stokJudulBAHAN_BAKU:'Stok bahan baku', stokJudulROLL:'Stok roll', stokJudulBARANG_JADI:'Stok barang jadi', stokJudulSCRAP:'Stok BS',
     kosongKatStok:'Belum ada stok di kategori ini.', stokDihasilkan:'Hasil produksi', stokDipotong:'Dipotong (cutting)',
     secBsBlowingSatu:'BS blowing', secBsCuttingSatu:'BS cutting',
+    /* v13.4: susut = yang tidak bisa dipakai lagi; biaya jasa chassen per kg; stok minus di nilai stok */
+    susutBsT:'BS dari laporan shift (didaur ulang, bukan susut)', susutBsTotal:'Total BS', susutBsPerShift:'Rata-rata BS per shift',
+    susutHilangT:'Tidak bisa dipakai lagi', susutHilang:'Hilang di produksi', susutDaur:'Susut daur ulang di chassen',
+    dariBahanMasuk:'dari bahan masuk', dariRollDipakai:'dari roll dipakai', bahanMasukBlowing:'Bahan masuk blowing',
+    susutDaurRinci:'BS dikirim {a} kg − biji kembali {b} kg · persen dari BS dikirim',
+    susutOpnameInfo:'Selisih stock opname bulan ini tidak dihitung sebagai susut: kurang {m} kg, lebih {p} kg ({n} sesi).',
+    lblJasaPerKg:'Biaya jasa chassen per kg biji yang kembali (Rp/kg)', jasaTotal:'Total biaya jasa',
+    jasaTerlaluBesar:'Biaya jasa {h} per kg? Totalnya jadi {t}. Kolom ini diisi harga PER KG, bukan total. Lanjut simpan?',
+    stokMinus:'stok minus',
     stokBerjalan:'Stok berjalan', arusStok:'Arus stok per item',
     ketukRincian:'Ketuk item untuk lihat dari mana angkanya',
     nrStokAwal:'Stok awal', nrBeli:'Beli dari supplier', nrReturSup:'Retur ke supplier',
@@ -217,7 +226,7 @@ var T = {
     daurNewT:'Kirim scrap ke mesin chassen', daurNewS:'Scrap keluar dari gudang, digiling di pabrik lain, kembali sebagai biji plastik daur ulang.',
     lblVendor:'Tempat chassen (vendor)', secScrapKirim:'Scrap dikirim', btnKirimDaur:'Kirim scrap', daurTerkirim:'Scrap terkirim ke chassen',
     daurFinT:'Terima biji plastik dari chassen', secHasil:'Biji plastik diterima', lblTanggalTerima:'Tanggal terima',
-    lblJasa:'Biaya jasa chassen (total)', hintJasa:'Hanya manager yang melihat ini. HPP biji plastik = (nilai scrap + biaya jasa) ÷ kg diterima. Bisa diisi belakangan dari tab Selesai.',
+    lblJasa:'Biaya jasa chassen (total)', hintJasa:'Hanya manager yang melihat ini. Isi harga PER KG, totalnya dihitung otomatis. HPP biji plastik = (nilai scrap + biaya jasa) ÷ kg diterima. Bisa diisi belakangan dari tab Selesai.',
     btnTerimaDaur:'Terima & hitung susut', daurDiterima:'Biji plastik diterima', daurDetailT:'Detail daur ulang',
     kosongDaur:'Tidak ada scrap yang sedang di chassen.', kosongDaurSelesai:'Belum ada batch selesai 90 hari terakhir.',
     hintDaurList:'Ketuk batch untuk mencatat biji plastik yang kembali. Susut chassen = scrap dikirim − biji plastik diterima.',
@@ -271,7 +280,7 @@ var T = {
     bulananS:'Laba kotor dihitung periodik: COGS = nilai stok awal + pembelian − retur + jasa chassen + biaya proses − nilai stok akhir (harga rata-rata). Susut kelihatan di sini, bukan per shift.',
     labaKotor:'Laba kotor', dariPenjualan:'dari penjualan', penjualanSo:'Penjualan (harga SO)', rumusCogs:'Perhitungan COGS & laba kotor',
     nilaiStokAwal:'Nilai stok awal bulan', nilaiStokAkhir:'Nilai stok akhir bulan', pembelian:'Pembelian', biayaProsesBlowing:'Biaya proses blowing', jualTanpaSo:'Pengiriman tanpa SO (tidak ada harga)', sudahDiCogs:'sudah termasuk di COGS',
-    susutBulan:'Susut produksi bulan ini', susutBulanS:'Biji masuk blowing − polybag jadi − BS − perubahan stok roll, ditambah selisih minus stock opname.', dariBijiMasuk:'dari biji plastik masuk',
+    susutBulan:'Susut bulan ini', susutBulanS:'Susut = yang tidak bisa dipakai lagi: bahan masuk − polybag jadi − BS − perubahan stok roll, ditambah susut daur ulang BS di chassen. BS dihitung sendiri karena didaur ulang jadi biji plastik.', dariBijiMasuk:'dari biji plastik masuk',
     rollPerubahan:'Perubahan stok roll', susutProduksi:'Susut produksi', susutOpname:'Selisih opname', sesi:'sesi', susutTotal:'Total susut',
     nilaiStokKat:'Nilai stok per kategori', awalBulan:'Awal bulan', akhirBulan:'Akhir bulan', katBahan:'Bahan baku', katRoll:'Roll', katJadi:'Polybag', katScrap:'BS', katKeduanya:'Keduanya',
     snapshotT:'Angka saat ditutup', bedaSekarang:'sekarang', bulanDitutup:'DITUTUP', bulanBerjalan:'BERJALAN', bulanBelumTutup:'BELUM DITUTUP',
@@ -403,6 +412,15 @@ var T = {
     stokJudulBAHAN_BAKU:'Raw material stock', stokJudulROLL:'Roll stock', stokJudulBARANG_JADI:'Finished goods stock', stokJudulSCRAP:'BS (scrap) stock',
     kosongKatStok:'No stock in this category yet.', stokDihasilkan:'Produced', stokDipotong:'Cut (cutting)',
     secBsBlowingSatu:'Blowing BS', secBsCuttingSatu:'Cutting BS',
+    /* v13.4 */
+    susutBsT:'BS from shift reports (recycled, not shrinkage)', susutBsTotal:'Total BS', susutBsPerShift:'Average BS per shift',
+    susutHilangT:'Cannot be used again', susutHilang:'Lost in production', susutDaur:'Recycling shrinkage at the crusher',
+    dariBahanMasuk:'of material in', dariRollDipakai:'of rolls used', bahanMasukBlowing:'Material into blowing',
+    susutDaurRinci:'BS sent {a} kg − pellets returned {b} kg · percent of BS sent',
+    susutOpnameInfo:'Stock-count differences this month are not counted as shrinkage: short {m} kg, over {p} kg ({n} sessions).',
+    lblJasaPerKg:'Crushing fee per kg of pellets returned (Rp/kg)', jasaTotal:'Total fee',
+    jasaTerlaluBesar:'Fee of {h} per kg? The total becomes {t}. This field takes the price PER KG, not the total. Save anyway?',
+    stokMinus:'negative stock',
     stokBerjalan:'Running stock', arusStok:'Stock flow by item',
     ketukRincian:'Tap an item to see where the number comes from',
     nrStokAwal:'Opening stock', nrBeli:'Bought from supplier', nrReturSup:'Returned to supplier',
@@ -510,7 +528,7 @@ var T = {
     daurNewT:'Send scrap to the crusher', daurNewS:'Scrap leaves the warehouse, is crushed at another factory and comes back as recycled plastic pellets.',
     lblVendor:'Crushing vendor', secScrapKirim:'Scrap sent', btnKirimDaur:'Send scrap', daurTerkirim:'Scrap sent to crusher',
     daurFinT:'Receive pellets from crusher', secHasil:'Pellets received', lblTanggalTerima:'Date received',
-    lblJasa:'Crushing service fee (total)', hintJasa:'Managers only. Pellet cost = (scrap value + fee) ÷ kg received. Can be filled in later from the Done tab.',
+    lblJasa:'Crushing service fee (total)', hintJasa:'Managers only. Enter the price PER KG; the total is computed. Pellet cost = (scrap value + fee) ÷ kg received. Can be filled in later from the Done tab.',
     btnTerimaDaur:'Receive & compute shrinkage', daurDiterima:'Pellets received', daurDetailT:'Recycling details',
     kosongDaur:'No scrap at the crusher right now.', kosongDaurSelesai:'No finished batches in the last 90 days.',
     hintDaurList:'Tap a batch to record the pellets that came back. Crusher shrinkage = scrap sent − pellets received.',
@@ -563,7 +581,7 @@ var T = {
     bulananS:'Gross profit is computed periodically: COGS = opening stock value + purchases − returns + crushing fees + process cost − closing stock value (average cost). Shrinkage shows here, not per shift.',
     labaKotor:'Gross profit', dariPenjualan:'of sales', penjualanSo:'Sales (SO prices)', rumusCogs:'COGS & gross profit computation',
     nilaiStokAwal:'Opening stock value', nilaiStokAkhir:'Closing stock value', pembelian:'Purchases', biayaProsesBlowing:'Blowing process cost', jualTanpaSo:'Shipments without SO (no price)', sudahDiCogs:'already in COGS',
-    susutBulan:'Production shrinkage this month', susutBulanS:'Pellets into blowing − polybag made − BS − change in roll stock, plus negative stock-count differences.', dariBijiMasuk:'of pellets in',
+    susutBulan:'Shrinkage this month', susutBulanS:'Shrinkage = what cannot be used again: material in − polybag made − BS − change in roll stock, plus the recycling loss of BS at the crusher. BS is reported separately because it is recycled into pellets.', dariBijiMasuk:'of pellets in',
     rollPerubahan:'Change in roll stock', susutProduksi:'Production shrinkage', susutOpname:'Stock-count difference', sesi:'sessions', susutTotal:'Total shrinkage',
     nilaiStokKat:'Stock value by category', awalBulan:'Opening', akhirBulan:'Closing', katBahan:'Raw material', katRoll:'Roll', katJadi:'Polybag', katScrap:'BS', katKeduanya:'Both',
     snapshotT:'Figures at closing', bedaSekarang:'now', bulanDitutup:'CLOSED', bulanBerjalan:'CURRENT', bulanBelumTutup:'NOT CLOSED',
@@ -2631,16 +2649,28 @@ function repBulanan(bulan){
       '<div class="kv" style="font-size:14px"><span><b>= '+esc(t('labaKotor'))+'</b></span><b style="color:'+warnaLaba+'">'+rp(r.labaKotor)+'</b></div>' +
       (r.rusak.kg ? '<div class="kv"><span>'+esc(t('nrRusak'))+' ('+n2(r.rusak.kg)+' kg, '+esc(t('sudahDiCogs'))+')</span><b>'+rp(r.rusak.nilai)+'</b></div>' : '') +
     '</div>';
+    /* v13.4 (Max 26 Nov): susut = yang tidak bisa dipakai lagi (hilang di produksi + susut daur ulang chassen).
+       BS dilaporkan sendiri (didaur ulang); selisih stock opname bukan susut. */
     var p = r.produksi, su = r.susut;
-    h += '<div class="card"><h2>'+esc(t('susutBulan'))+'</h2><div class="sub">'+esc(t('susutBulanS'))+'</div>' +
-      '<div class="bigrow"><span class="big" style="color:var(--danger)">'+n2(su.totalKg)+'<span class="u">kg</span></span><span style="font-size:16px;font-weight:700;color:var(--danger)">'+n2(su.persen)+'%</span><span style="margin-left:auto;font-size:12px;color:var(--muted)">'+esc(t('dariBijiMasuk'))+'</span></div>' +
-      '<div class="kv"><span>'+esc(t('secAmbilS'))+'</span><b>'+n2(p.masukProduksiKg)+' kg</b></div>' +
+    var kecil = function(x){ return ' <small style="color:var(--muted);font-weight:400">'+esc(x)+'</small>'; };
+    h += '<div class="card" id="kartuSusut"><h2>'+esc(t('susutBulan'))+'</h2><div class="sub">'+esc(t('susutBulanS'))+'</div>' +
+      '<div class="bigrow"><span class="big" style="color:var(--danger)">'+n2(su.totalKg)+'<span class="u">kg</span></span><span id="susutPersen" style="font-size:16px;font-weight:700;color:var(--danger)">'+n2(su.persen)+'%</span><span style="margin-left:auto;font-size:12px;color:var(--muted)">'+esc(t('dariBahanMasuk'))+'</span></div>' +
+      '<h3 class="sec">'+esc(t('susutBsT'))+'</h3>' +
+      '<div class="kv"><span>BS '+esc(t('blowing'))+'</span><b>'+n2(su.bsBlowingKg)+' kg · '+n2(su.bsBlowingPersen)+'%'+kecil(t('dariBahanMasuk'))+'</b></div>' +
+      '<div class="kv"><span>BS '+esc(t('cutting'))+'</span><b>'+n2(su.bsCuttingKg)+' kg · '+n2(su.bsCuttingPersen)+'%'+kecil(t('dariRollDipakai'))+'</b></div>' +
+      '<div class="kv"><span><b>'+esc(t('susutBsTotal'))+'</b></span><b id="susutBs">'+n2(su.bsKg)+' kg · '+n2(su.bsPersen)+'%'+kecil(t('dariBahanMasuk'))+'</b></div>' +
+      '<div class="kv"><span>'+esc(t('susutBsPerShift'))+' ('+p.shift+' '+esc(t('laporanShift'))+')</span><b>'+n2(su.bsPerShiftKg)+' kg</b></div>' +
+      '<h3 class="sec">'+esc(t('susutHilangT'))+'</h3>' +
+      '<div class="kv"><span>'+esc(t('bahanMasukBlowing'))+'</span><b>'+n2(p.masukProduksiKg)+' kg</b></div>' +
       '<div class="kv"><span>− '+esc(t('polybagJadi'))+'</span><b>'+n2(p.hasilJadiKg)+' kg</b></div>' +
       '<div class="kv"><span>− BS ('+esc(t('blowing'))+' '+n2(p.bsBlowingKg)+' + '+esc(t('cutting'))+' '+n2(p.bsCuttingKg)+')</span><b>'+n2(p.bsKg)+' kg</b></div>' +
       '<div class="kv"><span>− '+esc(t('rollPerubahan'))+' ('+n2(p.rollKg)+' − '+n2(p.rollPakaiKg)+')</span><b>'+n2(r.rollPerubahanKg)+' kg</b></div>' +
-      '<div class="kv"><span>= '+esc(t('susutProduksi'))+'</span><b>'+n2(su.produksiKg)+' kg</b></div>' +
-      '<div class="kv"><span>+ '+esc(t('susutOpname'))+' ('+su.sesiOpname+' '+esc(t('sesi'))+')</span><b>'+n2(su.opnameMinusKg)+(su.opnamePlusKg?' − '+n2(su.opnamePlusKg):'')+' kg</b></div>' +
-      '<div class="kv" style="font-size:14px"><span><b>= '+esc(t('susutTotal'))+'</b></span><b style="color:var(--danger)">'+n2(su.totalKg)+' kg</b></div>' +
+      '<div class="kv"><span>= '+esc(t('susutHilang'))+'</span><b id="susutHilang">'+n2(su.produksiKg)+' kg · '+n2(su.produksiPersen)+'%</b></div>' +
+      '<div class="sub2" style="margin:0 0 6px">'+esc(t('blowing'))+' '+n2(su.blowingKg)+' kg ('+n2(su.blowingPersen)+'% '+esc(t('dariBahanMasuk'))+') · '+esc(t('cutting'))+' '+n2(su.cuttingKg)+' kg ('+n2(su.cuttingPersen)+'% '+esc(t('dariRollDipakai'))+')</div>' +
+      '<div class="kv"><span>+ '+esc(t('susutDaur'))+'</span><b id="susutDaur">'+n2(su.daurKg)+' kg'+(su.daurScrapKg ? ' · '+n2(su.daurPersen)+'%' : '')+'</b></div>' +
+      (su.daurBatch ? '<div class="sub2" id="susutDaurRinci" style="margin:0 0 6px">'+esc(t('susutDaurRinci').replace('{a}', n2(su.daurScrapKg)).replace('{b}', n2(su.daurHasilKg)))+'</div>' : '') +
+      '<div class="kv" style="font-size:14px"><span><b>= '+esc(t('susutTotal'))+'</b></span><b style="color:var(--danger)">'+n2(su.totalKg)+' kg · '+n2(su.persen)+'%</b></div>' +
+      (su.sesiOpname ? '<div class="hint" id="susutOpname" style="margin-top:10px">'+esc(t('susutOpnameInfo').replace('{m}', n2(su.opnameMinusKg)).replace('{p}', n2(su.opnamePlusKg)).replace('{n}', su.sesiOpname))+'</div>' : '') +
     '</div>';
     var kat = r.perKategori, namaKat = { BAHAN_BAKU:t('katBahan'), ROLL:t('katRoll'), BARANG_JADI:t('katJadi'), SCRAP:t('katScrap'), KEDUANYA:t('katKeduanya') };
     h += '<div class="card"><h2>'+esc(t('nilaiStokKat'))+'</h2><div class="tblwrap"><table><tr><th></th><th class="num">'+esc(t('awalBulan'))+'</th><th class="num">'+esc(t('akhirBulan'))+'</th></tr>' +
@@ -4053,7 +4083,8 @@ function repNilai(){
     var h = '<div class="banner n" style="font-size:12px">'+esc(t('nilaiS'))+' · '+esc(r.metode)+'</div>' +
       '<div class="kpis">' + kpiHtml({ lebar:true, ikon:'koin', label:t('totalNilai'), nilai:r.total.nilai, fmt:'rp', catatan:n2(r.total.qty)+' kg' }) + '</div>';
     h += '<div class="card"><h2>'+esc(t('nilaiT'))+'</h2><div class="batang" style="margin-top:12px">' + r.daftar.map(function(d, i){
-      return batangHtml({ nama:esc(d.nama), teks:rp(d.nilai), lebar:Math.max(0, d.nilai) / maks * 100,
+      var minus = d.qty < 0;   // v13.4: stok minus ikut tampil, kg & nilainya minus (mengurangi total)
+      return batangHtml({ nama:esc(d.nama)+(minus ? ' <span class="pill bad">'+esc(t('stokMinus'))+'</span>' : ''), teks:rp(d.nilai), warnaTeks: minus ? 'var(--danger)' : undefined, lebar:Math.max(0, d.nilai) / maks * 100,
         meta:esc(d.kode)+' · '+esc(d.kategori)+' · '+n2(d.qty)+' kg · '+esc(t('rataHarga'))+' '+rp(d.rata)+'/kg' }, i);
     }).join('') + '</div></div>';
     var el = $('repBody'); el.innerHTML = h; pasangGrafik(el); animSekali(el, 'ganti-isi');
@@ -4461,7 +4492,7 @@ function bukaTerimaDaur(id){
   S.daurAktif = d;
   S.baris.daurHasil = [{ kode: itemDaurDefault(), qty:'' }];
   S.foto.daurFin = null; hapusFoto('daurFin');
-  $('daurFinCatatan').value = ''; $('daurJasa').value = '';
+  $('daurFinCatatan').value = ''; $('daurJasa').value = ''; previewJasaDaur();
   $('daurJasaWrap').classList.toggle('hide', !lihatHpp());
   setTanggal('daurTglTerima'); if (d.tanggal) $('daurTglTerima').min = d.tanggal;
   $('daurFinHead').innerHTML = '<div class="jobhead" style="background:#fdf3e3">' +
@@ -4473,7 +4504,17 @@ function bukaTerimaDaur(id){
   $('daurFinish').classList.remove('hide');
   window.scrollTo(0,0);
 }
+/* v13.4 (Max 26 Nov): biaya jasa chassen diisi PER KG biji yang kembali; totalnya dihitung dan ditampilkan (server tetap menyimpan total).
+   Dulu kolomnya "total" dan harga per kg yang diketik di situ membuat HPP biji daur ulang hanya satu rupiah per kg. */
+function jasaDaurHitung(){ var pk = parseFloat($('daurJasa').value) || 0, kg = totalBaris('daurHasil'); return { perKg: pk, kg: kg, total: Math.round(pk * kg) }; }
+function previewJasaDaur(){
+  var el = $('daurJasaTotal'); if (!el) return;
+  var j = jasaDaurHitung();
+  el.innerHTML = j.perKg > 0 && j.kg > 0 ? esc(t('jasaTotal'))+': <b>'+n2(j.kg)+' kg × '+rp(j.perKg)+' = '+rp(j.total)+'</b>' : '';
+}
+var JASA_PER_KG_WAJAR = 20000;   // di atas ini kemungkinan yang diketik adalah TOTAL → tanya dulu
 function previewSusutDaur(){
+  previewJasaDaur();
   var el = $('daurSusutPreview'); if (!el || !S.daurAktif) return;
   var scrap = S.daurAktif.scrapKg, hasil = totalBaris('daurHasil');
   var susut = scrap - hasil, persen = scrap > 0 ? susut/scrap*100 : 0, batas = S.daurAktif.batas || 8;
@@ -4484,13 +4525,15 @@ function previewSusutDaur(){
     '<span style="margin-left:auto;font-size:11.5px;font-weight:700">'+esc(label)+'</span></div>' +
     '<div style="font-size:12px;margin-top:4px;opacity:.85">'+n2(scrap)+' − '+n2(hasil)+' = '+n2(susut)+' kg · '+esc(t('batasNormal'))+' '+n2(batas)+'%</div>';
 }
-function terimaDaurUI(){
+async function terimaDaurUI(){
   var hasil = ambilBaris('daurHasil');
   if (!hasil.length){ galat(t('wajibItem'), targetBaris('daurHasil')); return; }
   if (!S.foto.daurFin){ galat(t('wajibFotoSJChassen'), 'daurFinPhoto'); return; }
+  var j = lihatHpp() ? jasaDaurHitung() : null;
+  if (j && j.perKg > JASA_PER_KG_WAJAR && !await tanya(t('jasaTerlaluBesar').replace('{h}', rp(j.perKg)).replace('{t}', rp(j.total)))){ $('daurJasa').focus(); return; }
   var b = $('btnTerimaDaur'); sibuk(b, true);
   var p = { id: S.daurAktif.id, hasil: hasil, tanggalTerima: ambilTanggal('daurTglTerima'), catatan: $('daurFinCatatan').value, foto: S.foto.daurFin, ident: S.ident };
-  if (lihatHpp()) p.biayaJasa = parseFloat($('daurJasa').value) || 0;
+  if (j) p.biayaJasa = j.total;
   panggil('selesaikanDaurUlang', [p]).then(function(r){
     sibuk(b, false, t('btnTerimaDaur'));
     tampilHasilDaur(r); S.daurAktif = null; muatKonteks(true);
@@ -4523,7 +4566,7 @@ function kartuDaur(d, penuh){
     '<div class="kv"><span>'+esc(t('scrapDikirim'))+'</span><b>'+n2(d.scrapKg)+' kg · '+d.scrap.map(function(x){ return esc(x.nama)+' '+n2(x.qty); }).join(', ')+'</b></div>' +
     (d.status !== 'BERJALAN' ? '<div class="kv"><span>'+esc(t('hasilDiterima'))+'</span><b>'+n2(d.hasilKg)+' kg · '+d.hasil.map(function(x){ return esc(x.nama)+' '+n2(x.qty); }).join(', ')+'</b></div>' +
       '<div class="kv"><span>'+esc(t('susutChassen'))+'</span><b style="color:'+(over?'var(--danger)':'var(--ok)')+'">'+n2(d.susut)+' kg ('+n2(d.persen)+'%)</b></div>' : '') +
-    (lihat && d.status === 'SELESAI' ? '<div class="kv"><span>'+esc(t('biayaJasa'))+'</span><b>'+(d.hpp.jasaKosong ? '<span class="pill warn">'+esc(t('jasaBelumDiisi'))+'</span>' : rp(d.hpp.jasa))+'</b></div>' +
+    (lihat && d.status === 'SELESAI' ? '<div class="kv"><span>'+esc(t('biayaJasa'))+'</span><b>'+(d.hpp.jasaKosong ? '<span class="pill warn">'+esc(t('jasaBelumDiisi'))+'</span>' : rp(d.hpp.jasa)+(d.hasilKg > 0 ? ' <small style="color:var(--muted);font-weight:400">'+rp(Math.round(d.hpp.jasa / d.hasilKg))+'/kg</small>' : ''))+'</b></div>' +
       '<div class="kv"><span>'+esc(t('hppDaurPerKg'))+'</span><b>'+rp(d.hpp.perKg)+(d.hpp.nilaiScrap?' <small style="color:var(--muted)">('+esc(t('nilaiScrap'))+' '+rp(d.hpp.nilaiScrap)+')</small>':'')+'</b></div>' : '') +
     (d.catatan ? '<div class="kv"><span>'+esc(t('lblCatatan'))+'</span><b style="text-align:right;max-width:65%">'+esc(d.catatan)+'</b></div>' : '') +
     ((d.fotoKirim || d.fotoTerima) ? '<div class="kv"><span>'+esc(t('thFoto'))+'</span><b>' +
@@ -4554,13 +4597,23 @@ function muatDaurSelesai(){
 function bukaJasaUI(id){
   var el = $('jasa-'+id); if (!el) return;
   var d = null; (S.daurCacheDone || []).concat(S.daurDetail ? [S.daurDetail] : []).forEach(function(x){ if (x.id === id) d = x; });
-  el.innerHTML = '<div class="row" style="margin-top:8px;align-items:center"><input type="number" inputmode="decimal" step="any" min="0" id="jasaIn-'+esc(id)+'" placeholder="'+esc(t('lblJasa'))+'" value="'+(d && d.hpp && !d.hpp.jasaKosong ? esc(d.hpp.jasa) : '')+'">' +
-    '<button class="btn sm" style="flex:0 0 auto" onclick="simpanJasaUI(\''+esc(id)+'\')">'+esc(t('simpanJasa'))+'</button></div>';
+  /* v13.4: isi per kg; total = per kg × kg biji yang kembali (ditampilkan di bawah kolom) */
+  var kgH = d ? (d.hasilKg || 0) : 0, pk = d && d.hpp && !d.hpp.jasaKosong && kgH > 0 ? Math.round(d.hpp.jasa / kgH * 100) / 100 : '';
+  el.innerHTML = '<div class="field" style="margin:8px 0 0"><label>'+esc(t('lblJasaPerKg'))+'</label><div class="row" style="align-items:center"><input type="number" inputmode="decimal" step="any" min="0" id="jasaIn-'+esc(id)+'" placeholder="Rp / kg" value="'+esc(pk)+'" data-kg="'+esc(kgH)+'" oninput="previewJasaEdit(\''+esc(id)+'\')">' +
+    '<button class="btn sm" style="flex:0 0 auto" onclick="simpanJasaUI(\''+esc(id)+'\')">'+esc(t('simpanJasa'))+'</button></div><div class="hint" id="jasaTot-'+esc(id)+'"></div></div>';
+  previewJasaEdit(id);
   $('jasaIn-'+id).focus();
 }
-function simpanJasaUI(id){
-  var v = $('jasaIn-'+id).value; if (v === ''){ galat(t('lblJasa'), 'jasaIn-'+id); return; }
-  panggil('ubahDaurUlang',[id, { biayaJasa: parseFloat(v) }, S.ident]).then(function(r){
+function previewJasaEdit(id){
+  var inp = $('jasaIn-'+id), el = $('jasaTot-'+id); if (!inp || !el) return;
+  var pk = parseFloat(inp.value) || 0, kg = parseFloat(inp.dataset.kg) || 0;
+  el.innerHTML = pk > 0 && kg > 0 ? esc(t('jasaTotal'))+': <b>'+n2(kg)+' kg × '+rp(pk)+' = '+rp(Math.round(pk * kg))+'</b>' : '';
+}
+async function simpanJasaUI(id){
+  var inp = $('jasaIn-'+id), v = inp.value; if (v === ''){ galat(t('lblJasaPerKg'), 'jasaIn-'+id); return; }
+  var pk = parseFloat(v) || 0, kg = parseFloat(inp.dataset.kg) || 0, total = Math.round(pk * kg);
+  if (pk > JASA_PER_KG_WAJAR && !await tanya(t('jasaTerlaluBesar').replace('{h}', rp(pk)).replace('{t}', rp(total)))){ inp.focus(); return; }
+  panggil('ubahDaurUlang',[id, { biayaJasa: total }, S.ident]).then(function(r){
     toast(r.berubah ? t('jasaTersimpan')+(r.hppPerKg!==undefined?' · '+rp(r.hppPerKg)+'/kg':'') : t('tanpaPerubahan'), r.berubah ? 'ok' : '');
     if (S.view === 'daur') segDaur(S.daurTab);
     if (!$('daurWrap').classList.contains('hide')) bukaDetailDaur(id);

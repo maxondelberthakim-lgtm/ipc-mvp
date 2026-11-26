@@ -61,7 +61,10 @@ ok('daur ulang: 1 batch, 20 → 18 kg, jasa 90.000', lb.daurUlang.batch===1 && l
 console.log('\n— Susut kelihatan di tutup bulan —');
 ok('produksi: masuk 600, roll 580, roll pakai 575, jadi 560, BS 10 + 15 = 25', lb.produksi.masukProduksiKg===600 && lb.produksi.rollKg===580 && lb.produksi.rollPakaiKg===575 && lb.produksi.hasilJadiKg===560 && lb.produksi.bsBlowingKg===10 && lb.produksi.bsCuttingKg===15 && lb.produksi.bsKg===25, lb.produksi);
 ok('Δroll = +5 kg; susut produksi = 600 − 560 − 25 − 5 = 10 kg', lb.rollPerubahanKg===5 && lb.susut.produksiKg===10, [lb.rollPerubahanKg, lb.susut]);
-ok('susut opname −4 kg → total 14 kg = 2,33% dari biji masuk', lb.susut.opnameMinusKg===4 && lb.susut.totalKg===14 && lb.susutPersen===2.33 && lb.susut.sesiOpname===1, lb.susut);
+/* v13.4: susut = yang tidak bisa dipakai lagi = hilang di produksi + susut daur ulang chassen; selisih opname terpisah (bukan susut) */
+ok('susut daur ulang 20 − 18 = 2 kg → total 12 kg = 2% dari bahan masuk; selisih opname −4 kg terpisah', lb.susut.daurKg===2 && lb.susut.daurPersen===10 && lb.susut.totalKg===12 && lb.susutKg===12 && lb.susutPersen===2 && lb.susut.opnameMinusKg===4 && lb.susut.sesiOpname===1, lb.susut);
+ok('BS dilaporkan sendiri: 25 kg = 4,17% bahan masuk (blowing 10 = 1,67%; cutting 15 = 2,61% roll dipakai)', lb.susut.bsKg===25 && lb.susut.bsPersen===4.17 && lb.susut.bsBlowingKg===10 && lb.susut.bsBlowingPersen===1.67 && lb.susut.bsCuttingKg===15 && lb.susut.bsCuttingPersen===2.61, lb.susut);
+ok('hilang di produksi dipecah: blowing 600 − 580 − 10 = 10; cutting 575 − 560 − 15 = 0', lb.susut.blowingKg===10 && lb.susut.cuttingKg===0 && lb.susut.produksiPersen===1.67, lb.susut);
 ok('jadi per kualitas: KW 560; BS per kualitas: KW 25', lb.produksi.jadiPerKualitas.KW===560 && lb.produksi.bsPerKualitas.KW===25);
 ok('belum ditutup: bolehTutup untuk manager, bolehBuka false', lb.tertutup===false && lb.bolehTutup===true && lb.bolehBuka===false && lb.snapshot===null);
 ok('laporan bulan ini: bolehTutup false (belum selesai)', ctx.laporanBulanan(N, SPV).bolehTutup===false);
@@ -72,7 +75,7 @@ tolak('staf tidak boleh', ()=>ctx.tutupBulan(B, '', STAF), /Manajemen/);
 tolak('bulan ini belum bisa ditutup', ()=>ctx.tutupBulan(N, '', SPV), /belum selesai/);
 tolak('bulan depan ditolak', ()=>ctx.tutupBulan('2099-01', '', SPV), /belum selesai/);
 const tb = ctx.tutupBulan(B, 'tutup buku '+B, SPV);
-ok('bulan ditutup: COGS & laba kotor & susut sama dengan laporan', tb.ok && tb.cogs===lb.cogs && tb.labaKotor===lb.labaKotor && tb.susutKg===14, tb);
+ok('bulan ditutup: COGS & laba kotor & susut sama dengan laporan', tb.ok && tb.cogs===lb.cogs && tb.labaKotor===lb.labaKotor && tb.susutKg===12, tb);
 const rowT = ctx.baca_(ctx.SHEET.TUTUP).find(r=>r.ID===tb.id);
 ok('snapshot tersimpan di Tutup_Bulan (status DITUTUP, Detail_JSON)', rowT.Status==='DITUTUP' && rowT.Bulan===B && rowT.COGS===lb.cogs && rowT.Nama_Penutup==='Manager' && JSON.parse(rowT.Detail_JSON).produksi.masukProduksiKg===600, rowT);
 tolak('tutup dua kali ditolak', ()=>ctx.tutupBulan(B, '', SPV), /sudah ditutup/);
@@ -106,7 +109,7 @@ ok('nilai stok awal bulan ini = nilai stok akhir bulan lalu', ctx.laporanBulanan
 console.log('\n— Ekspor bulanan memakai angka yang sama —');
 const ex = ctx.eksporBulanan(B, SPV);
 const ring = Object.fromEntries(ex.ringkasan);
-ok('ringkasan ekspor: COGS, laba kotor, susut = laporan bulanan', ring['COGS bulan (stok awal + pembelian − retur + jasa chassen + biaya proses − stok akhir)']===lb.cogs && ring['Laba kotor bulan (penjualan dari harga SO − COGS)']===lb.labaKotor && ring['Susut produksi (kg, biji masuk − polybag − BS − perubahan roll)']===14, ring);
+ok('ringkasan ekspor: COGS, laba kotor, susut = laporan bulanan', ring['COGS bulan (stok awal + pembelian − retur + jasa chassen + biaya proses − stok akhir)']===lb.cogs && ring['Laba kotor bulan (penjualan dari harga SO − COGS)']===lb.labaKotor && ring['Total susut (kg, tidak bisa dipakai lagi)']===12 && ring['Hilang di produksi (kg, bahan masuk − polybag − BS − perubahan roll)']===10 && ring['Susut daur ulang chassen (kg, BS dikirim − biji kembali)']===2 && ring['Total susut (% dari bahan masuk)']===2, ring);
 ok('ekspor bulan tertutup tetap boleh (hanya baca)', ex.files.length===7);
 
 console.log('\n— Buka lagi (Admin) —');

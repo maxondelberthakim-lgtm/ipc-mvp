@@ -662,6 +662,93 @@ ok('setelah reload: sesi tetap & stok dari SQLite', await p.evaluate(() => S.ctx
   await p.screenshot({ path: OUT + '/v133-stok-bs.png' });
 }
 
+/* ---- v13.4 (Max 26–27 Nov): biaya jasa chassen diisi PER KG; kartu susut = yang tidak bisa dipakai lagi; stok minus di nilai stok ---- */
+{
+  const FOTO_SJ = { name: 'sj-terima.jpg', mimeType: 'image/jpeg', buffer: Buffer.from(PNG.split(',')[1], 'base64') };
+  const ambilDaur = (id) => p.evaluate((id) => panggil('ambilDaurUlang', [id, S.ident]), id);
+  const fmt = (v) => p.evaluate((v) => n2(v), v);
+  ok('v13.4: login Manager', /Manager/.test(await login('Manager', '1357')));
+  await p.evaluate(() => { if (window.__toastKait) return; const o = window.toast; window.toast = (m, j) => { window.__toast(m); o(m, j); }; window.__toastKait = 1; });   /* halaman sempat di-reload: pasang lagi pencatat toast */
+  await p.evaluate(() => tampil('daur')); await W(900);
+  await p.evaluate(() => segDaur('list')); await W(1500);
+  const jalan = (await p.evaluate(() => panggil('daftarDaurUlang', [S.ident]))).filter(d => d.status === 'BERJALAN').sort((a, b) => b.scrapKg - a.scrapKg);
+  ok('v13.4: dua batch masih di chassen (20 kg dan 8 kg)', jalan.length === 2 && jalan[0].scrapKg === 20 && jalan[1].scrapKg === 8, jalan.map(d => d.scrapKg));
+  const [A, B] = jalan.map(d => d.id);
+  await p.click('#daurList .job[onclick*="' + A + '"]');
+  await p.waitForFunction(() => !document.getElementById('daurFinish').classList.contains('hide')); await W(300);
+  ok('v13.4: form terima: kolom biaya jasa PER KG (label + placeholder Rp / kg), total belum tampil', !(await hidden('#daurJasaWrap')) && /per kg biji yang kembali/.test(await T('#daurJasaWrap label')) && (await p.$eval('#daurJasa', e => e.placeholder)) === 'Rp / kg' && (await T('#daurJasaTotal')) === '', await T('#daurJasaWrap'));
+  await p.fill('#daurJasa', '3500'); await W(150);
+  ok('v13.4: harga per kg diisi, kg belum → total belum tampil', (await T('#daurJasaTotal')) === '');
+  await p.fill('#daurHasilLines input[type=number]', '18'); await W(250);
+  ok('v13.4: kg diisi → total dihitung otomatis: 18 kg × Rp 3.500 = Rp 63.000', /18 kg × Rp 3\.500 = Rp 63\.000/.test(await T('#daurJasaTotal')), await T('#daurJasaTotal'));
+  await p.screenshot({ path: OUT + '/v134-terima-chassen.png', fullPage: true });
+  await p.setInputFiles('#daurFinFile', FOTO_SJ); await W(1500);
+  await p.click('#btnTerimaDaur'); await p.waitForFunction(() => !document.getElementById('daurHasil').classList.contains('hide'), null, { timeout: 15000 }); await W(400);
+  const sA = await ambilDaur(A);
+  ok('v13.4: tersimpan sebagai TOTAL 63.000 (18 × 3.500); HPP biji = (nilai scrap + jasa) ÷ 18; layar hasil menulis biaya jasa Rp 63.000', sA.status === 'SELESAI' && sA.hasilKg === 18 && sA.hpp.jasa === 63000 && sA.hpp.perKg === Math.round((sA.hpp.nilaiScrap + 63000) / 18) && /Rp 63\.000/.test(await T('#daurHasil')), sA.hpp);
+  await p.click('#daurHasil button'); await W(1500);
+  /* salah ketik TOTAL di kolom per kg → ditanya dulu */
+  await p.click('#daurList .job[onclick*="' + B + '"]');
+  await p.waitForFunction(() => !document.getElementById('daurFinish').classList.contains('hide')); await W(300);
+  ok('v13.4: form kedua mulai kosong (harga & total batch sebelumnya tidak terbawa)', (await p.$eval('#daurJasa', e => e.value)) === '' && (await T('#daurJasaTotal')) === '');
+  await p.fill('#daurHasilLines input[type=number]', '7'); await p.fill('#daurJasa', '24500'); await W(200);
+  await p.setInputFiles('#daurFinFile', FOTO_SJ); await W(1500);
+  await p.evaluate(() => { window.__dlgManual = true; });
+  await p.click('#btnTerimaDaur'); await W(500);
+  ok('v13.4: harga per kg di atas Rp 20.000 → ditanya dulu, menyebut harga per kg dan totalnya', !(await hidden('#dlgWrap')) && /Rp 24\.500 per kg/.test(await T('#dlgPesan')) && /Rp 171\.500/.test(await T('#dlgPesan')) && /PER KG, bukan total/.test(await T('#dlgPesan')), await T('#dlgPesan'));
+  await p.click('#dlgBatal'); await W(900);
+  ok('v13.4: Batal → tidak ada yang tersimpan, form tetap terbuka', (await ambilDaur(B)).status === 'BERJALAN' && !(await hidden('#daurFinish')) && (await hidden('#dlgWrap')));
+  await p.fill('#daurJasa', '3500'); await W(200);
+  ok('v13.4: diperbaiki jadi 3.500 → total 7 kg × Rp 3.500 = Rp 24.500', /7 kg × Rp 3\.500 = Rp 24\.500/.test(await T('#daurJasaTotal')), await T('#daurJasaTotal'));
+  await p.click('#btnTerimaDaur'); await p.waitForFunction(() => !document.getElementById('daurHasil').classList.contains('hide'), null, { timeout: 15000 }); await W(400);
+  const sB = await ambilDaur(B);
+  ok('v13.4: harga wajar → tersimpan tanpa pertanyaan: total 24.500', sB.status === 'SELESAI' && sB.hpp.jasa === 24500 && (await hidden('#dlgWrap')), sB.hpp);
+  await p.evaluate(() => { window.__dlgManual = false; });
+  await p.click('#daurHasil button'); await W(800);
+  /* ubah biaya jasa belakangan (tab Selesai) — juga per kg */
+  await p.evaluate(() => segDaur('done')); await p.waitForSelector('[id="dur-' + A + '"]'); await W(400);
+  ok('v13.4: kartu Selesai menulis biaya jasa total + per kg', /Rp 63\.000\s*Rp 3\.500\/kg/.test(await T('[id="dur-' + A + '"]')), (await T('[id="dur-' + A + '"]')).slice(0, 260));
+  await p.click('[id="dur-' + A + '"] button[onclick^="bukaJasaUI"]'); await W(400);
+  ok('v13.4: Isi biaya jasa: kolom per kg terisi 3500 dan totalnya tampil', (await p.$eval('[id="jasaIn-' + A + '"]', e => e.value)) === '3500' && /per kg biji yang kembali/.test(await T('[id="jasa-' + A + '"] label')) && /18 kg × Rp 3\.500 = Rp 63\.000/.test(await T('[id="jasaTot-' + A + '"]')), await T('[id="jasa-' + A + '"]'));
+  await p.fill('[id="jasaIn-' + A + '"]', '4000'); await W(200);
+  ok('v13.4: ganti jadi 4000 → total 18 kg × Rp 4.000 = Rp 72.000', /18 kg × Rp 4\.000 = Rp 72\.000/.test(await T('[id="jasaTot-' + A + '"]')), await T('[id="jasaTot-' + A + '"]'));
+  const nT = toasts.length;
+  await p.click('[id="jasa-' + A + '"] button'); await W(2200);
+  const sA2 = await ambilDaur(A);
+  ok('v13.4: tersimpan total 72.000, HPP dihitung ulang, toast', sA2.hpp.jasa === 72000 && sA2.hpp.perKg === Math.round((sA2.hpp.nilaiScrap + 72000) / 18) && toasts.slice(nT).some(t => /Biaya jasa tersimpan/.test(t)), [sA2.hpp, toasts.slice(nT)]);
+
+  /* kartu susut di Laporan → Laba bulanan (bulan berjalan) */
+  await p.evaluate(() => { tampil('report'); segRep('bulanan'); }); await p.waitForSelector('#kartuSusut'); await W(500);
+  const blnIni = await p.evaluate(() => bulanStr(new Date()));
+  if ((await p.evaluate(() => S.bulananBulan)) !== blnIni) { await p.click('#repBody .calnav[aria-label="next"]'); await p.waitForFunction((b) => S.bulananBulan === b && !!document.getElementById('kartuSusut'), blnIni); await W(600); }
+  const lb = (await rpc('laporanBulanan', [blnIni])).r, su = lb.susut, ks = await T('#kartuSusut');
+  ok('v13.4: Laba bulanan dibuka di bulan berjalan; server: susut daur ulang (20 − 18) + (8 − 7) = 3 kg dari 28 kg, 2 batch', (await p.evaluate(() => S.bulananBulan)) === blnIni && su.daurKg === 3 && su.daurScrapKg === 28 && su.daurHasilKg === 25 && su.daurBatch === 2 && su.daurPersen === 10.71, su);
+  ok('v13.4: kartu susut: judul baru + bagian BS (bukan susut) + bagian Tidak bisa dipakai lagi', /^Susut bulan ini/.test(ks) && /BS dari laporan shift \(didaur ulang, bukan susut\)/.test(ks) && /Total BS/.test(ks) && /Rata-rata BS per shift/.test(ks) && /Tidak bisa dipakai lagi/.test(ks) && /= Hilang di produksi/.test(ks) && /\+ Susut daur ulang di chassen/.test(ks) && /BS dikirim 28 kg − biji kembali 25 kg/.test(await T('#susutDaurRinci')) && /^Bahan masuk blowing/.test((await p.$$eval('#kartuSusut .kv span:first-child', e => e.map(x => x.textContent)))[4]) && /= Total susut/.test(ks), ks.slice(0, 500));
+  ok('v13.4: angka kartu = server (total, persen, BS, hilang di produksi, daur ulang)',
+    (await T('#kartuSusut .big')).replace(/\s/g, '') === (await fmt(su.totalKg)).replace(/\s/g, '') + 'kg' && (await T('#susutPersen')) === (await fmt(su.persen)) + '%' &&
+    (await T('#susutBs')).indexOf((await fmt(su.bsKg)) + ' kg · ' + (await fmt(su.bsPersen)) + '%') === 0 &&
+    (await T('#susutHilang')) === (await fmt(su.produksiKg)) + ' kg · ' + (await fmt(su.produksiPersen)) + '%' &&
+    (await T('#susutDaur')) === '3 kg · 10,71%' && su.totalKg === Math.round((su.produksiKg + su.daurKg) * 100) / 100,
+    [await T('#kartuSusut .big'), await T('#susutPersen'), await T('#susutBs'), await T('#susutHilang'), await T('#susutDaur'), su]);
+  ok('v13.4: selisih stock opname TIDAK masuk susut: baris info terpisah hanya kalau bulan ini ada opname', su.sesiOpname > 0 ? /tidak dihitung sebagai susut/.test(await T('#susutOpname')) : (await p.$('#susutOpname')) === null, su.sesiOpname);
+  ok('v13.4: kartu susut tidak melebar dari layar HP (420 px)', await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1 && document.getElementById('kartuSusut').getBoundingClientRect().right <= window.innerWidth + 1));
+  await (await p.$('#kartuSusut')).screenshot({ path: OUT + '/v134-kartu-susut.png' });
+  await p.screenshot({ path: OUT + '/v134-laba-bulanan.png', fullPage: true });
+
+  /* stok minus tampil apa adanya di Nilai stok (tidak lagi di-nol-kan) */
+  const tgl3 = await p.evaluate(() => { const d = new Date(); d.setDate(d.getDate() - 3); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); });
+  const stokPg = await p.evaluate(() => (S.ctx.stok['RM-PG-KW'] || { gbj: 0 }).gbj);
+  const shM = await rpc('simpanLaporanShift', [{ tanggal: tgl3, shift: '2', blowing: { operator: ['Sri'], ambil: [{ kode: 'RM-PG-KW', qty: stokPg + 5 }], hasil: [{ kualitas: 'KW', qty: stokPg + 4 }], bs: [] } }]);
+  ok('v13.4: laporan shift memakai pigmen 5 kg lebih banyak dari stok (server menerima, stok jadi −5)', shM.ok, shM.e);
+  await p.evaluate(() => segRep('nilai')); await p.waitForSelector('#repBody .batang'); await W(600);
+  const nv = (await rpc('laporanNilaiStok', [])).r, neg = nv.daftar.filter(d => d.qty < 0);
+  const barisMinus = await p.$$eval('#repBody .bt', rows => rows.filter(r => r.querySelector('.pill.bad')).map(r => ({ nama: r.querySelector('.bt1 b').textContent, gaya: r.querySelector('.v').getAttribute('style') || '', nilai: r.querySelector('.v').textContent, meta: r.querySelector('.m').textContent })));
+  ok('v13.4: nilai stok: Pigmen KW −5 kg tampil dengan tanda "stok minus", nilai minus berwarna merah', neg.length >= 1 && neg.some(d => d.kode === 'RM-PG-KW' && d.qty === -5 && d.nilai < 0) && barisMinus.length === neg.length && barisMinus.every(r => /stok minus/.test(r.nama) && /danger/.test(r.gaya)) && barisMinus.some(r => /Pigmen KW/.test(r.nama) && /-5 kg/.test(r.meta) && /^Rp -/.test(r.nilai)), [neg, barisMinus]);
+  ok('v13.4: total nilai stok di layar = server (stok minus mengurangi total)', (await p.$eval('#repBody .kpi [data-naik]', e => e.getAttribute('data-naik'))) === String(nv.total.nilai) && Math.abs(nv.total.nilai - nv.daftar.reduce((a, d) => a + d.nilai, 0)) <= nv.daftar.length, [await p.$eval('#repBody .kpi [data-naik]', e => e.getAttribute('data-naik')), nv.total]);
+  await p.screenshot({ path: OUT + '/v134-nilai-stok.png', fullPage: true });
+  ok('v13.4: batalkan lagi laporan shift uji (stok pigmen kembali)', (await rpc('batalkanLaporanShift', [shM.r.id, 'uji e2e stok minus'])).ok && (await p.evaluate(() => panggil('laporanStok', [S.ident]).then(r => (r.daftar.find(x => x.kode === 'RM-PG-KW') || { gbj: 0 }).gbj))) === stokPg);
+}
+
 ok('v12.10: tidak ada dialog bawaan browser (prompt / confirm) sepanjang uji', nativeDialog === 0, nativeDialog);
 console.log('\nAPI:', api.length, 'panggilan; rata-rata', Math.round(api.reduce((s, a) => s + a.ms, 0) / api.length), 'ms; terlama', Math.max(...api.map(a => a.ms)), 'ms (' + api.slice().sort((a, b) => b.ms - a.ms)[0].fn + '); non-200:', api.filter(a => a.status !== 200).length);
 const errAsli = errs.filter(e => !/404|ERR_TUNNEL|fonts/.test(e)); console.log('ERRORS (di luar font/ikon):', errAsli.length ? errAsli : 'tidak ada');

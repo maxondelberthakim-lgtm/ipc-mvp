@@ -19,12 +19,14 @@ const soBaris = (no) => baca(SH.SO).filter(r => r.No_SO === no);
 const soInfo = (no, ident) => ctx.daftarSo(ident || SM).find(x => x.noSo === no);
 const pub = (token) => ctx.ambilDokumenPublik_(token);
 const log = (aksi) => baca(SH.LOG).filter(l => l.Aksi === aksi);
+/* token dokumen = 24 huruf acak, sesekali memuat "hpp" → dibuang dulu supaya cek "tanpa rupiah" tidak gagal acak (ketemu 27 Nov 2026) */
+const tanpaToken = (o) => JSON.stringify(o).replace(/"token":"[^"]*"/g, '"token":""');
 
 console.log('— Skema & akses v13 —');
 const ss = ctx.SpreadsheetApp.getActiveSpreadsheet();
 ok('sheet Kiriman & Kiriman_Detail ada', !!ss.getSheetByName('Kiriman') && !!ss.getSheetByName('Kiriman_Detail'));
 ok('Pengiriman & Daur_Ulang punya kolom ID_Kiriman', ctx.HEADER['Pengiriman'].indexOf('ID_Kiriman') >= 0 && ctx.HEADER['Daur_Ulang'].indexOf('ID_Kiriman') >= 0);
-ok('versi 13.3.0', ctx.APP.versi === '13.3.0');
+ok('versi 13.4.0', ctx.APP.versi === '13.4.0');
 { const ky = ctx.getKonteks(YS), kd = ctx.getKonteks(SM), kb = ctx.getKonteks(MP), ks = ctx.getKonteks(STAF);
   ok('konteks: bisaKirim Yansen (GUDANG) true; Deny (SO saja), Bastari (PRODUKSI), STAF false', ky.bisaKirim === true && kd.bisaKirim === false && kb.bisaKirim === false && ks.bisaKirim === false, [ky.bisaKirim, kd.bisaKirim, kb.bisaKirim, ks.bisaKirim]);
   ok('konteks: penghitung siapKirim & belumFotoSj ada (0)', ky.ringkasan.siapKirim === 0 && ky.ringkasan.belumFotoSj === 0 && kd.ringkasan.siapKirim === 0); }
@@ -167,7 +169,9 @@ const lama = ctx.simpanPengiriman({jenis:'KELUAR', customer:CUS, baris:[{kode:FG
   ok('daur lama tampil di Sudah dikirim (DAUR) sebagai lama:true & di Belum foto', dk.some(x => x.lama && x.id === duL.id) && ctx.daftarKiriman(YS, 'belumFoto', 'DAUR').some(x => x.id === duL.id)); }
 
 console.log('\n— Tanpa rupiah & pemeliharaan —');
-ok('payload kiriman tidak pernah memuat harga / nilai / hpp', !/harga|nilai|hpp|"rp"/i.test(JSON.stringify(ctx.daftarKiriman(YS, 'semua'))) && !/harga|nilai|hpp/i.test(JSON.stringify(ctx.ambilKiriman(d1.id, STAF))));
+{ const j1 = tanpaToken(ctx.daftarKiriman(YS, 'semua')), j2 = tanpaToken(ctx.ambilKiriman(d1.id, STAF));
+  const kena = (j, re) => { const m = re.exec(j); return m ? j.slice(Math.max(0, m.index - 60), m.index + 30) : null; };
+  ok('payload kiriman tidak pernah memuat harga / nilai / hpp', !/harga|nilai|hpp|"rp"/i.test(j1) && !/harga|nilai|hpp/i.test(j2), [kena(j1, /harga|nilai|hpp|"rp"/i), kena(j2, /harga|nilai|hpp/i)]); }
 ok('tidak ada baris Pengiriman tanpa ID_Kiriman dari alur baru; baris lama tetap kosong', baca(SH.PENGIRIMAN).filter(r => r.ID_Kiriman).length === 2 && baca(SH.PENGIRIMAN).filter(r => !r.ID_Kiriman).length === 2);
 { ctx.simpanSku({kode:'FG-PB-X', nama:'Polybag X', kategori:'BARANG_JADI', kualitas:'KW'}, ADM);
   const dx = ctx.siapkanKiriman({jenis:'CUSTOMER', tujuan:CUS, baris:[{kode:'FG-PB-X', qty:3}]}, YS);
@@ -201,7 +205,7 @@ console.log('\n— v13.1: Kirim langsung (langkah Buat DO opsional) —');
   const d3 = baca(SH.DAUR).find(x => x.ID_Kiriman === r3.id);
   ok('kirimLangsung DAUR: Daur_Ulang BERJALAN tertaut, no. SJ = nomor DO, Kiriman DIKIRIM, stok BS −7', r3.ok && r3.jenis === 'DAUR' && !!d3 && d3.Status === 'BERJALAN' && d3.No_Surat_Jalan === r3.nomor && stok(SCR) === sb - 7 && baca(SH.KIRIMAN).find(x => x.ID === r3.id).Status === 'DIKIRIM', [r3, d3 && d3.Status]);
   tolak('kirimLangsung DAUR dengan item bukan scrap ditolak', () => ctx.kirimLangsung({jenis:'DAUR', tujuan:VENDOR, tanggalKirim:hari, baris:[{kode:FG, qty:1}]}, YS), /bukan scrap/);
-  ok('tanpa rupiah di hasil kirimLangsung', !/harga|nilai|hpp/i.test(JSON.stringify(r)) && !/harga|nilai|hpp/i.test(JSON.stringify(dk)));
+  ok('tanpa rupiah di hasil kirimLangsung', !/harga|nilai|hpp/i.test(tanpaToken(r)) && !/harga|nilai|hpp/i.test(tanpaToken(dk)));
   ok('RPC_WL memuat kirimLangsung', typeof ctx.RPC_WL !== 'object' || ctx.RPC_WL.kirimLangsung === 1); }
 
 console.log('— v13.2: laporan shift bisa diubah / dihapus kapan saja (sampai tutup bulan); semua hapus wajib alasan —');
@@ -273,6 +277,13 @@ console.log('— v13.3: satu SKU BS untuk semua kualitas (Max 13 Nov); laporan s
   ok('… SKU bawaan yang hilang tanpa dihapus admin tetap ditambah lagi (perilaku lama)', baca(SH.ITEM).some(x => x.Kode_Item === 'FG-PB-SUP'));
   const ls = ctx.laporanStok(SPV).daftar;
   ok('laporanStok membawa kategori tiap barang (menu Stok per kategori)', ls.every(s => typeof s.kategori === 'string') && ls.some(s => s.kode === 'SCR-BS' && s.kategori === 'SCRAP') && ls.some(s => s.kategori === 'BAHAN_BAKU') && ls.some(s => s.kategori === 'BARANG_JADI')); }
+
+console.log('— v13.4: kg di mesin rata-rata = stok fisik untuk semua item (tidak ada nilai stok hantu) —');
+{ const P = ctx.hitungRata_().pos, S = ctx.hitungStokSemua_();
+  const beda = Object.keys(Object.assign({}, P, S)).filter(k => Math.abs((P[k] ? P[k].stok : 0) - (S[k] ? S[k].gbj : 0)) > 1e-6);
+  ok('sesudah semua transaksi suite ini (DO, batal, daur ulang, opname, hapus SKU): kg per item sama persis', beda.length === 0, beda.map(k => [k, P[k] && P[k].stok, S[k] && S[k].gbj]));
+  const nv = ctx.laporanNilaiStok(SPV), lbN = ctx.laporanBulanan(hari.slice(0, 7), SPV);
+  ok('total laporan nilai stok = nilai stok akhir laporan bulan ini', nv.total.nilai === lbN.nilaiStokAkhir && Math.abs(nv.total.qty - lbN.stokAkhirKg) < 0.011, [nv.total, lbN.nilaiStokAkhir, lbN.stokAkhirKg]); }
 
 fs.unlinkSync(__dirname+'/.h13.js');
 console.log('\n================ '+pass+' lulus, '+fail+' gagal ================');
