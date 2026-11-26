@@ -464,7 +464,7 @@ function keluarGudangKeProduksi_(bulan) {
 /** Posisi stok (kg) semua item pada akhir tanggal tertentu — dari mesin rata-rata (sudah termasuk opname & semua pergerakan). */
 function posisiStokTanggal_(tanggal) {
   var pos = hitungRata_(tanggal).pos, out = {};
-  Object.keys(pos).forEach(function (k) { out[k] = pos[k].qty; });
+  Object.keys(pos).forEach(function (k) { out[k] = pos[k].stok; });   // v13.4: kg bersih (qty − kurang), bisa minus
   return out;
 }
 

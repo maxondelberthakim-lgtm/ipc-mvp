@@ -471,9 +471,9 @@ function eksporBulanan(bulan, ident) {
   /* --- nilai stok posisi akhir bulan (harga rata-rata) --- */
   var P = rataBulan.pos, stokRows = [], nilaiStok = 0;
   Object.keys(P).forEach(function (k) {
-    if (P[k].qty <= 0.0001) return;
-    stokRows.push([k, peta[k] ? peta[k].nama : k, peta[k] ? peta[k].kategori : '', bulat_(P[k].qty, 2), bulat_(P[k].rata, 0), bulat_(P[k].nilai, 0)]);
-    nilaiStok += P[k].nilai;
+    if (Math.abs(P[k].stok) <= 0.0001) return;       // v13.4: stok minus ikut (kg & nilai minus)
+    stokRows.push([k, peta[k] ? peta[k].nama : k, peta[k] ? peta[k].kategori : '', bulat_(P[k].stok, 2), bulat_(P[k].rata, 0), bulat_(P[k].nilaiBersih, 0)]);
+    nilaiStok += P[k].nilaiBersih;
   });
 
   /* --- laba kotor bulan (COGS total = stok awal + pembelian − retur + jasa + proses − stok akhir) --- */
@@ -491,7 +491,11 @@ function eksporBulanan(bulan, ident) {
     ['Laporan shift', tot.shift], ['Biji plastik masuk blowing (kg)', bulat_(tot.ambilKg, 2)], ['Roll hasil blowing (kg)', bulat_(tot.rollKg, 2)],
     ['Roll dipakai cutting (kg)', bulat_(tot.rollPakaiKg, 2)], ['Polybag jadi (kg)', bulat_(tot.fgKg, 2)],
     ['BS blowing (kg)', bulat_(tot.bsBlowingKg, 2)], ['BS cutting (kg)', bulat_(tot.bsCuttingKg, 2)], ['BS total (kg)', bulat_(tot.bsKg, 2)],
-    ['Susut produksi (kg, biji masuk − polybag − BS − perubahan roll)', bulat_(lb.susutKg, 2)], ['Susut produksi (%)', lb.susutPersen],
+    ['BS total (% dari bahan masuk)', lb.susut.bsPersen],
+    ['Hilang di produksi (kg, bahan masuk − polybag − BS − perubahan roll)', bulat_(lb.susut.produksiKg, 2)],
+    ['Susut daur ulang chassen (kg, BS dikirim − biji kembali)', bulat_(lb.susut.daurKg, 2)],
+    ['Total susut (kg, tidak bisa dipakai lagi)', bulat_(lb.susutKg, 2)], ['Total susut (% dari bahan masuk)', lb.susutPersen],
+    ['Selisih stock opname bulan ini (kg, bukan susut; minus / plus)', bulat_(lb.susut.opnameMinusKg, 2) + ' / ' + bulat_(lb.susut.opnamePlusKg, 2)],
     ['Nilai bahan masuk produksi (rata-rata)', bulat_(tot.hppBahan, 0)], ['Biaya proses blowing', bulat_(tot.hppProses, 0)],
     ['Barang rusak (kg)', bulat_(tot.rusakKg, 2)], ['Barang rusak (nilai)', bulat_(tot.rusakRp, 0)],
     ['Daur ulang scrap: batch selesai', totDaur.batch], ['Daur ulang: scrap dikirim (kg)', bulat_(totDaur.scrap, 2)],

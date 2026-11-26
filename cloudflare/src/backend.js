@@ -18,7 +18,7 @@ export function pasangBackend(G) {
 
 var APP = {
   nama: 'IPC — Inventory & Production Control',
-  versi: '13.3.0',
+  versi: '13.4.0',
   zona: 'Asia/Jakarta',
   satuan: 'kg',
   folderFoto: 'IPC Foto Bukti'
@@ -3311,10 +3311,33 @@ function hitungRata_(sampaiTanggal) {
   var peta = petaItem_();
   var batasK = sampaiTanggal ? String(sampaiTanggal) + 'T23:59:59.999' : null;
   var pos = {};
-  function sel(k) { if (!pos[k]) pos[k] = { qty: 0, nilai: 0 }; return pos[k]; }
-  function rata(k) { var p = sel(k); if (p.qty > 0.0000001 && p.nilai !== 0) return p.nilai / p.qty; if (p.qty > 0.0000001) return 0; return peta[k] ? peta[k].harga : 0; }
-  function masuk(k, q, h) { if (q <= 0) return; var p = sel(k); p.qty += q; p.nilai += q * h; }
-  function keluar(k, q) { if (q <= 0) return 0; var p = sel(k), h = rata(k), n = q * h; p.qty -= q; p.nilai -= n; if (p.qty <= 0.0000001) { p.qty = 0; p.nilai = 0; } return n; }
+  /* v13.4: stok minus tidak lagi di-nol-kan. Dulu barang yang keluar melebihi posisi membuat posisi jadi 0, sehingga barang
+     masuk berikutnya dihitung penuh → nilai stok memuat barang yang tidak ada (laba jadi terlalu tinggi). Sekarang kekurangan
+     dicatat per item (`kurang` kg + `nilaiKurang` taksiran) dan DILUNASI dulu oleh barang masuk berikutnya. Jadi selalu:
+       stok kg = qty − kurang  (= hitungStokSemua_)      nilai stok = nilai − nilaiKurang
+     Selisih harga antara taksiran dan harga barang yang melunasi masuk COGS periode itu (rumus periodik). */
+  function sel(k) { if (!pos[k]) pos[k] = { qty: 0, nilai: 0, kurang: 0, nilaiKurang: 0, akhir: 0 }; return pos[k]; }
+  /* harga keluar: rata-rata posisi; posisi kosong / minus → rata-rata terakhir yang diketahui, baru harga master */
+  function rata(k) { var p = sel(k); if (p.qty > 0.0000001 && p.nilai !== 0) return p.nilai / p.qty; if (p.qty > 0.0000001) return 0; return p.akhir || (peta[k] ? peta[k].harga : 0) || 0; }
+  function masuk(k, q, h) {
+    if (q <= 0) return; var p = sel(k);
+    if (p.kurang > 0.0000001) {                      // stok sedang minus: lunasi kekurangan dulu
+      var s = Math.min(q, p.kurang), hk = p.nilaiKurang / p.kurang;
+      p.kurang -= s; p.nilaiKurang -= s * hk;
+      if (p.kurang <= 0.0000001) { p.kurang = 0; p.nilaiKurang = 0; }
+      q -= s; if (q <= 0.0000001) return;
+    }
+    p.qty += q; p.nilai += q * h;
+    if (p.nilai > 0) p.akhir = p.nilai / p.qty;
+  }
+  function keluar(k, q) {
+    if (q <= 0) return 0; var p = sel(k), h = rata(k);
+    var ada = Math.min(q, Math.max(p.qty, 0)), kurang = q - ada, n = ada * h;
+    if (ada > 0) { p.qty -= ada; p.nilai -= n; if (p.qty <= 0.0000001) { p.qty = 0; p.nilai = 0; } }
+    if (h > 0) p.akhir = h;
+    if (kurang > 0.0000001) { p.kurang += kurang; p.nilaiKurang += kurang * h; n += kurang * h; }
+    return n;
+  }
 
   Object.keys(peta).forEach(function (k) { masuk(k, peta[k].awal || 0, peta[k].harga || 0); });
 
@@ -3406,7 +3429,12 @@ function hitungRata_(sampaiTanggal) {
         break;
     }
   });
-  Object.keys(pos).forEach(function (k) { pos[k].rata = pos[k].qty > 0.0000001 ? pos[k].nilai / pos[k].qty : (peta[k] ? peta[k].harga : 0); });
+  Object.keys(pos).forEach(function (k) {
+    var p = pos[k];
+    p.rata = p.qty > 0.0000001 ? p.nilai / p.qty : (p.akhir || (peta[k] ? peta[k].harga : 0) || 0);
+    p.stok = p.qty - p.kurang;                       // kg bersih (bisa minus) — sama dengan hitungStokSemua_
+    p.nilaiBersih = p.nilai - p.nilaiKurang;         // nilai stok bersih (minus kalau stoknya minus)
+  });
   return { pos: pos, biaya: biaya, nilaiDaur: nilaiDaur, proses: proses };
 }
 
@@ -3414,6 +3442,7 @@ function hitungRata_(sampaiTanggal) {
 function hargaRataItem_(rata, kode, peta) {
   var p = rata.pos[kode];
   if (p && p.qty > 0.0000001) return p.nilai / p.qty;
+  if (p && p.akhir > 0) return p.akhir;              // v13.4: stok kosong / minus → rata-rata terakhir
   return peta && peta[kode] ? peta[kode].harga : 0;
 }
 
@@ -3425,10 +3454,10 @@ function laporanNilaiStok(ident) {
   var daftar = [], tot = { qty: 0, nilai: 0 };
   Object.keys(pos).forEach(function (k) {
     var p = pos[k];
-    if (p.qty <= 0.0001) return;
+    if (Math.abs(p.stok) <= 0.0001) return;          // v13.4: stok minus ikut tampil (kg & nilai minus) supaya total = nilai stok laporan bulanan
     daftar.push({ kode: k, nama: peta[k] ? peta[k].nama : k, kategori: peta[k] ? peta[k].kategori : '',
-                  qty: bulat_(p.qty, 2), total: bulat_(p.qty, 2), nilai: bulat_(p.nilai, 0), rata: bulat_(p.rata, 0) });
-    tot.qty += p.qty; tot.nilai += p.nilai;
+                  qty: bulat_(p.stok, 2), total: bulat_(p.stok, 2), nilai: bulat_(p.nilaiBersih, 0), rata: bulat_(p.rata, 0) });
+    tot.qty += p.stok; tot.nilai += p.nilaiBersih;
   });
   daftar.sort(function (a, b) { return b.nilai - a.nilai; });
   tot.qty = bulat_(tot.qty, 2); tot.nilai = bulat_(tot.nilai, 0);
@@ -4101,9 +4130,9 @@ function eksporBulanan(bulan, ident) {
   /* --- nilai stok posisi akhir bulan (harga rata-rata) --- */
   var P = rataBulan.pos, stokRows = [], nilaiStok = 0;
   Object.keys(P).forEach(function (k) {
-    if (P[k].qty <= 0.0001) return;
-    stokRows.push([k, peta[k] ? peta[k].nama : k, peta[k] ? peta[k].kategori : '', bulat_(P[k].qty, 2), bulat_(P[k].rata, 0), bulat_(P[k].nilai, 0)]);
-    nilaiStok += P[k].nilai;
+    if (Math.abs(P[k].stok) <= 0.0001) return;       // v13.4: stok minus ikut (kg & nilai minus)
+    stokRows.push([k, peta[k] ? peta[k].nama : k, peta[k] ? peta[k].kategori : '', bulat_(P[k].stok, 2), bulat_(P[k].rata, 0), bulat_(P[k].nilaiBersih, 0)]);
+    nilaiStok += P[k].nilaiBersih;
   });
 
   /* --- laba kotor bulan (COGS total = stok awal + pembelian − retur + jasa + proses − stok akhir) --- */
@@ -4121,7 +4150,11 @@ function eksporBulanan(bulan, ident) {
     ['Laporan shift', tot.shift], ['Biji plastik masuk blowing (kg)', bulat_(tot.ambilKg, 2)], ['Roll hasil blowing (kg)', bulat_(tot.rollKg, 2)],
     ['Roll dipakai cutting (kg)', bulat_(tot.rollPakaiKg, 2)], ['Polybag jadi (kg)', bulat_(tot.fgKg, 2)],
     ['BS blowing (kg)', bulat_(tot.bsBlowingKg, 2)], ['BS cutting (kg)', bulat_(tot.bsCuttingKg, 2)], ['BS total (kg)', bulat_(tot.bsKg, 2)],
-    ['Susut produksi (kg, biji masuk − polybag − BS − perubahan roll)', bulat_(lb.susutKg, 2)], ['Susut produksi (%)', lb.susutPersen],
+    ['BS total (% dari bahan masuk)', lb.susut.bsPersen],
+    ['Hilang di produksi (kg, bahan masuk − polybag − BS − perubahan roll)', bulat_(lb.susut.produksiKg, 2)],
+    ['Susut daur ulang chassen (kg, BS dikirim − biji kembali)', bulat_(lb.susut.daurKg, 2)],
+    ['Total susut (kg, tidak bisa dipakai lagi)', bulat_(lb.susutKg, 2)], ['Total susut (% dari bahan masuk)', lb.susutPersen],
+    ['Selisih stock opname bulan ini (kg, bukan susut; minus / plus)', bulat_(lb.susut.opnameMinusKg, 2) + ' / ' + bulat_(lb.susut.opnamePlusKg, 2)],
     ['Nilai bahan masuk produksi (rata-rata)', bulat_(tot.hppBahan, 0)], ['Biaya proses blowing', bulat_(tot.hppProses, 0)],
     ['Barang rusak (kg)', bulat_(tot.rusakKg, 2)], ['Barang rusak (nilai)', bulat_(tot.rusakRp, 0)],
     ['Daur ulang scrap: batch selesai', totDaur.batch], ['Daur ulang: scrap dikirim (kg)', bulat_(totDaur.scrap, 2)],
@@ -4947,7 +4980,7 @@ function keluarGudangKeProduksi_(bulan) {
 /** Posisi stok (kg) semua item pada akhir tanggal tertentu — dari mesin rata-rata (sudah termasuk opname & semua pergerakan). */
 function posisiStokTanggal_(tanggal) {
   var pos = hitungRata_(tanggal).pos, out = {};
-  Object.keys(pos).forEach(function (k) { out[k] = pos[k].qty; });
+  Object.keys(pos).forEach(function (k) { out[k] = pos[k].stok; });   // v13.4: kg bersih (qty − kurang), bisa minus
   return out;
 }
 
@@ -4989,9 +5022,11 @@ function rekonsiliasiProduksi(bulan, ident) {
  *   COGS = stok awal + pembelian − retur supplier + jasa chassen + biaya proses − stok akhir
  *   Laba kotor = penjualan (harga SO) − COGS
  *
- * Susut produksi kelihatan di sini (bukan per shift):
- *   susut = biji masuk blowing − polybag jadi − BS (blowing + cutting) − perubahan stok roll
- *   ditambah selisih minus stock opname bulan itu.
+ * Susut (v13.4, Max 26 Nov 2026) = yang TIDAK BISA DIPAKAI LAGI:
+ *   hilang di produksi = bahan masuk blowing − polybag jadi − BS (blowing + cutting) − perubahan stok roll
+ *   + susut daur ulang  = BS dikirim ke chassen − biji yang kembali (batch selesai bulan itu)
+ * BS bukan susut (didaur ulang jadi biji KW) — dilaporkan sendiri, dengan % dari bahan masuk.
+ * Selisih stock opname bukan susut (koreksi catatan) — dilaporkan terpisah.
  *
  * Setelah bulan ditutup: transaksi bertanggal di bulan itu tidak bisa ditambah / diubah /
  * dibatalkan (dijaga lewat tglValid_, alasanKunci_, terapkanEdit_, tinjauTransfer, modul
@@ -5049,9 +5084,9 @@ function laporanBulanan_(bulan, rataAkhir) {
   function nilaiPos(P, kategori) {
     var n = 0, q = 0;
     Object.keys(P).forEach(function (k) {
-      if (P[k].qty <= 0.0001) return;
+      if (Math.abs(P[k].stok) <= 0.0001 && Math.abs(P[k].nilaiBersih) < 0.5) return;
       if (kategori && (!peta[k] || peta[k].kategori !== kategori)) return;
-      n += P[k].nilai; q += P[k].qty;
+      n += P[k].nilaiBersih; q += P[k].stok;        // v13.4: bersih — stok minus mengurangi (tidak lagi diabaikan / di-nol-kan)
     });
     return { nilai: n, qty: q };
   }
@@ -5059,7 +5094,7 @@ function laporanBulanan_(bulan, rataAkhir) {
   var perKategori = {};
   [KATEGORI_ITEM.BAHAN_BAKU, KATEGORI_ITEM.ROLL, KATEGORI_ITEM.BARANG_JADI, KATEGORI_ITEM.SCRAP, KATEGORI_ITEM.KEDUANYA].forEach(function (k) {
     var a = nilaiPos(rAwal.pos, k), z = nilaiPos(rAkhir.pos, k);
-    if (a.qty > 0.0001 || z.qty > 0.0001) perKategori[k] = { awalKg: bulat_(a.qty, 2), awal: bulat_(a.nilai, 0), akhirKg: bulat_(z.qty, 2), akhir: bulat_(z.nilai, 0) };
+    if (Math.abs(a.qty) > 0.0001 || Math.abs(z.qty) > 0.0001) perKategori[k] = { awalKg: bulat_(a.qty, 2), awal: bulat_(a.nilai, 0), akhirKg: bulat_(z.qty, 2), akhir: bulat_(z.nilai, 0) };
   });
 
   /* pembelian & retur supplier (nilai dari harga penerimaan / PO / master) */
@@ -5113,17 +5148,21 @@ function laporanBulanan_(bulan, rataAkhir) {
   });
   var bsKg = pr.bsBlowingKg + pr.bsCuttingKg;
   var rollPerubahan = pr.rollKg - pr.rollPakaiKg;                       // roll bertambah (+) / berkurang (−)
-  var susutProduksi = pr.ambilKg - pr.jadiKg - bsKg - rollPerubahan;     // = ambil − roll hasil − BS blowing
+  var hilangBlowing = pr.ambilKg - pr.rollKg - pr.bsBlowingKg;           // masuk blowing yang tidak keluar sebagai roll / BS
+  var hilangCutting = pr.rollPakaiKg - pr.jadiKg - pr.bsCuttingKg;       // roll dipotong yang tidak keluar sebagai polybag / BS
+  var susutProduksi = hilangBlowing + hilangCutting;                     // = ambil − polybag − BS − perubahan roll
+  var susutDaur = daurScrapKg - daurHasilKg;                             // BS dikirim − biji kembali (batch selesai bulan ini)
+  function pct(a, b) { return b > 0 ? bulat_(a / b * 100, 2) : 0; }
 
-  /* selisih opname bulan itu (minus = susut / hilang, plus = temuan) */
+  /* selisih opname bulan itu — BUKAN susut (koreksi catatan); dilaporkan terpisah */
   var opnameMinus = 0, opnamePlus = 0, opnameSesi = {};
   baca_(SHEET.OPNAME).forEach(function (r) {
     if (!dalamBulan_(r.Tanggal, bulan)) return;
     opnameSesi[r.ID_Sesi] = 1;
     var d = angka_(r.Selisih); if (d < 0) opnameMinus += -d; else opnamePlus += d;
   });
-  var susutKg = susutProduksi + opnameMinus - opnamePlus;
-  var susutPersen = pr.ambilKg > 0 ? bulat_(susutKg / pr.ambilKg * 100, 2) : 0;
+  var susutKg = susutProduksi + susutDaur;                               // v13.4: yang tidak bisa dipakai lagi
+  var susutPersen = pct(susutKg, pr.ambilKg);
 
   /* barang rusak disetujui */
   var rusak = 0, rusakKg = 0;
@@ -5154,8 +5193,18 @@ function laporanBulanan_(bulan, rataAkhir) {
       jadiPerKualitas: jadiPerKualitas, bsPerKualitas: bsPerKualitas
     },
     susut: {
-      produksiKg: bulat_(susutProduksi, 2), opnameMinusKg: bulat_(opnameMinus, 2), opnamePlusKg: bulat_(opnamePlus, 2),
-      sesiOpname: Object.keys(opnameSesi).length, totalKg: bulat_(susutKg, 2), persen: susutPersen
+      /* BS dari laporan shift (didaur ulang, bukan susut) */
+      bsKg: bulat_(bsKg, 2), bsPersen: pct(bsKg, pr.ambilKg), bsPerShiftKg: pr.shift > 0 ? bulat_(bsKg / pr.shift, 1) : 0,
+      bsBlowingKg: bulat_(pr.bsBlowingKg, 2), bsBlowingPersen: pct(pr.bsBlowingKg, pr.ambilKg),
+      bsCuttingKg: bulat_(pr.bsCuttingKg, 2), bsCuttingPersen: pct(pr.bsCuttingKg, pr.rollPakaiKg),
+      /* tidak bisa dipakai lagi */
+      produksiKg: bulat_(susutProduksi, 2), produksiPersen: pct(susutProduksi, pr.ambilKg),
+      blowingKg: bulat_(hilangBlowing, 2), blowingPersen: pct(hilangBlowing, pr.ambilKg),
+      cuttingKg: bulat_(hilangCutting, 2), cuttingPersen: pct(hilangCutting, pr.rollPakaiKg),
+      daurKg: bulat_(susutDaur, 2), daurPersen: pct(susutDaur, daurScrapKg), daurScrapKg: bulat_(daurScrapKg, 2), daurHasilKg: bulat_(daurHasilKg, 2), daurBatch: daurBatch,
+      totalKg: bulat_(susutKg, 2), persen: susutPersen,
+      /* selisih stock opname — info terpisah, tidak dihitung susut */
+      opnameMinusKg: bulat_(opnameMinus, 2), opnamePlusKg: bulat_(opnamePlus, 2), sesiOpname: Object.keys(opnameSesi).length
     },
     rollPerubahanKg: bulat_(rollPerubahan, 2),
     daurUlang: { batch: daurBatch, scrapKg: bulat_(daurScrapKg, 2), hasilKg: bulat_(daurHasilKg, 2), jasa: bulat_(jasa, 0) },

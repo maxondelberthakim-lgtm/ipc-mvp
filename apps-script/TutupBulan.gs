@@ -8,9 +8,11 @@
  *   COGS = stok awal + pembelian − retur supplier + jasa chassen + biaya proses − stok akhir
  *   Laba kotor = penjualan (harga SO) − COGS
  *
- * Susut produksi kelihatan di sini (bukan per shift):
- *   susut = biji masuk blowing − polybag jadi − BS (blowing + cutting) − perubahan stok roll
- *   ditambah selisih minus stock opname bulan itu.
+ * Susut (v13.4, Max 26 Nov 2026) = yang TIDAK BISA DIPAKAI LAGI:
+ *   hilang di produksi = bahan masuk blowing − polybag jadi − BS (blowing + cutting) − perubahan stok roll
+ *   + susut daur ulang  = BS dikirim ke chassen − biji yang kembali (batch selesai bulan itu)
+ * BS bukan susut (didaur ulang jadi biji KW) — dilaporkan sendiri, dengan % dari bahan masuk.
+ * Selisih stock opname bukan susut (koreksi catatan) — dilaporkan terpisah.
  *
  * Setelah bulan ditutup: transaksi bertanggal di bulan itu tidak bisa ditambah / diubah /
  * dibatalkan (dijaga lewat tglValid_, alasanKunci_, terapkanEdit_, tinjauTransfer, modul
@@ -68,9 +70,9 @@ function laporanBulanan_(bulan, rataAkhir) {
   function nilaiPos(P, kategori) {
     var n = 0, q = 0;
     Object.keys(P).forEach(function (k) {
-      if (P[k].qty <= 0.0001) return;
+      if (Math.abs(P[k].stok) <= 0.0001 && Math.abs(P[k].nilaiBersih) < 0.5) return;
       if (kategori && (!peta[k] || peta[k].kategori !== kategori)) return;
-      n += P[k].nilai; q += P[k].qty;
+      n += P[k].nilaiBersih; q += P[k].stok;        // v13.4: bersih — stok minus mengurangi (tidak lagi diabaikan / di-nol-kan)
     });
     return { nilai: n, qty: q };
   }
@@ -78,7 +80,7 @@ function laporanBulanan_(bulan, rataAkhir) {
   var perKategori = {};
   [KATEGORI_ITEM.BAHAN_BAKU, KATEGORI_ITEM.ROLL, KATEGORI_ITEM.BARANG_JADI, KATEGORI_ITEM.SCRAP, KATEGORI_ITEM.KEDUANYA].forEach(function (k) {
     var a = nilaiPos(rAwal.pos, k), z = nilaiPos(rAkhir.pos, k);
-    if (a.qty > 0.0001 || z.qty > 0.0001) perKategori[k] = { awalKg: bulat_(a.qty, 2), awal: bulat_(a.nilai, 0), akhirKg: bulat_(z.qty, 2), akhir: bulat_(z.nilai, 0) };
+    if (Math.abs(a.qty) > 0.0001 || Math.abs(z.qty) > 0.0001) perKategori[k] = { awalKg: bulat_(a.qty, 2), awal: bulat_(a.nilai, 0), akhirKg: bulat_(z.qty, 2), akhir: bulat_(z.nilai, 0) };
   });
 
   /* pembelian & retur supplier (nilai dari harga penerimaan / PO / master) */
@@ -132,17 +134,21 @@ function laporanBulanan_(bulan, rataAkhir) {
   });
   var bsKg = pr.bsBlowingKg + pr.bsCuttingKg;
   var rollPerubahan = pr.rollKg - pr.rollPakaiKg;                       // roll bertambah (+) / berkurang (−)
-  var susutProduksi = pr.ambilKg - pr.jadiKg - bsKg - rollPerubahan;     // = ambil − roll hasil − BS blowing
+  var hilangBlowing = pr.ambilKg - pr.rollKg - pr.bsBlowingKg;           // masuk blowing yang tidak keluar sebagai roll / BS
+  var hilangCutting = pr.rollPakaiKg - pr.jadiKg - pr.bsCuttingKg;       // roll dipotong yang tidak keluar sebagai polybag / BS
+  var susutProduksi = hilangBlowing + hilangCutting;                     // = ambil − polybag − BS − perubahan roll
+  var susutDaur = daurScrapKg - daurHasilKg;                             // BS dikirim − biji kembali (batch selesai bulan ini)
+  function pct(a, b) { return b > 0 ? bulat_(a / b * 100, 2) : 0; }
 
-  /* selisih opname bulan itu (minus = susut / hilang, plus = temuan) */
+  /* selisih opname bulan itu — BUKAN susut (koreksi catatan); dilaporkan terpisah */
   var opnameMinus = 0, opnamePlus = 0, opnameSesi = {};
   baca_(SHEET.OPNAME).forEach(function (r) {
     if (!dalamBulan_(r.Tanggal, bulan)) return;
     opnameSesi[r.ID_Sesi] = 1;
     var d = angka_(r.Selisih); if (d < 0) opnameMinus += -d; else opnamePlus += d;
   });
-  var susutKg = susutProduksi + opnameMinus - opnamePlus;
-  var susutPersen = pr.ambilKg > 0 ? bulat_(susutKg / pr.ambilKg * 100, 2) : 0;
+  var susutKg = susutProduksi + susutDaur;                               // v13.4: yang tidak bisa dipakai lagi
+  var susutPersen = pct(susutKg, pr.ambilKg);
 
   /* barang rusak disetujui */
   var rusak = 0, rusakKg = 0;
@@ -173,8 +179,18 @@ function laporanBulanan_(bulan, rataAkhir) {
       jadiPerKualitas: jadiPerKualitas, bsPerKualitas: bsPerKualitas
     },
     susut: {
-      produksiKg: bulat_(susutProduksi, 2), opnameMinusKg: bulat_(opnameMinus, 2), opnamePlusKg: bulat_(opnamePlus, 2),
-      sesiOpname: Object.keys(opnameSesi).length, totalKg: bulat_(susutKg, 2), persen: susutPersen
+      /* BS dari laporan shift (didaur ulang, bukan susut) */
+      bsKg: bulat_(bsKg, 2), bsPersen: pct(bsKg, pr.ambilKg), bsPerShiftKg: pr.shift > 0 ? bulat_(bsKg / pr.shift, 1) : 0,
+      bsBlowingKg: bulat_(pr.bsBlowingKg, 2), bsBlowingPersen: pct(pr.bsBlowingKg, pr.ambilKg),
+      bsCuttingKg: bulat_(pr.bsCuttingKg, 2), bsCuttingPersen: pct(pr.bsCuttingKg, pr.rollPakaiKg),
+      /* tidak bisa dipakai lagi */
+      produksiKg: bulat_(susutProduksi, 2), produksiPersen: pct(susutProduksi, pr.ambilKg),
+      blowingKg: bulat_(hilangBlowing, 2), blowingPersen: pct(hilangBlowing, pr.ambilKg),
+      cuttingKg: bulat_(hilangCutting, 2), cuttingPersen: pct(hilangCutting, pr.rollPakaiKg),
+      daurKg: bulat_(susutDaur, 2), daurPersen: pct(susutDaur, daurScrapKg), daurScrapKg: bulat_(daurScrapKg, 2), daurHasilKg: bulat_(daurHasilKg, 2), daurBatch: daurBatch,
+      totalKg: bulat_(susutKg, 2), persen: susutPersen,
+      /* selisih stock opname — info terpisah, tidak dihitung susut */
+      opnameMinusKg: bulat_(opnameMinus, 2), opnamePlusKg: bulat_(opnamePlus, 2), sesiOpname: Object.keys(opnameSesi).length
     },
     rollPerubahanKg: bulat_(rollPerubahan, 2),
     daurUlang: { batch: daurBatch, scrapKg: bulat_(daurScrapKg, 2), hasilKg: bulat_(daurHasilKg, 2), jasa: bulat_(jasa, 0) },

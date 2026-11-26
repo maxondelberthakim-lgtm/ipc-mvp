@@ -509,9 +509,10 @@
           <input type="date" id="daurTglTerima">
         </div>
         <div class="field hide" id="daurJasaWrap">
-          <label data-i18n="lblJasa">Biaya jasa chassen (total)</label>
-          <input type="number" inputmode="decimal" step="any" min="0" id="daurJasa" placeholder="0">
-          <div class="hint" data-i18n="hintJasa">Hanya manager yang melihat ini. HPP biji plastik = (nilai scrap + biaya jasa) ÷ kg diterima. Bisa diisi belakangan dari tab Selesai.</div>
+          <label data-i18n="lblJasaPerKg">Biaya jasa chassen per kg biji yang kembali (Rp/kg)</label>
+          <input type="number" inputmode="decimal" step="any" min="0" id="daurJasa" placeholder="Rp / kg" oninput="previewJasaDaur()">
+          <div class="hint" id="daurJasaTotal" style="color:var(--ink-2)"></div>
+          <div class="hint" data-i18n="hintJasa">Hanya manager yang melihat ini. Isi harga PER KG, totalnya dihitung otomatis. HPP biji plastik = (nilai scrap + biaya jasa) ÷ kg diterima. Bisa diisi belakangan dari tab Selesai.</div>
         </div>
         <div class="field">
           <label data-i18n="lblFotoOpsi">Foto (opsional)</label>
