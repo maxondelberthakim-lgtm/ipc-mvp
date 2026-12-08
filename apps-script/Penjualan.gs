@@ -75,6 +75,15 @@ function ubahSo(id, perubahan, ident) {
     var r = cariEntri_(SHEET.SO, id);
     if (r.Status === STATUS_SO.DIBATALKAN) throw new Error('SO sudah dibatalkan.');
     var ubah = {}, log = [];
+    /* v13.5: barang boleh diganti selama belum ada pengiriman dan belum dijadwalkan di DO (contoh: Polybag Super → Super Plus) */
+    if (perubahan.kode !== undefined && String(perubahan.kode || '') && String(perubahan.kode) !== String(r.Kode_Item)) {
+      if (angka_(r.Qty_Dikirim_Kg) > 0) throw new Error('Barang tidak bisa diganti karena sudah ada pengiriman (' + angka_(r.Qty_Dikirim_Kg) + ' kg).');
+      var dj = angka_(petaDijadwalkanSo_()[id] || 0);
+      if (dj > 0) throw new Error('Barang tidak bisa diganti karena baris ini sudah dijadwalkan di DO (' + dj + ' kg) — ubah atau batalkan DO-nya dulu.');
+      var itB = petaItem_()[perubahan.kode];
+      if (!itB || String(itB.aktif).toUpperCase() === 'TIDAK') throw new Error('Barang tidak dikenal / sudah nonaktif: ' + perubahan.kode);
+      ubah.Kode_Item = itB.kode; ubah.Nama_Item = itB.nama; log.push('barang: ' + r.Nama_Item + ' → ' + itB.nama);
+    }
     if (perubahan.qty !== undefined) {
       var q = angka_(perubahan.qty);
       if (q <= 0) throw new Error('Qty harus > 0.');
@@ -92,6 +101,10 @@ function ubahSo(id, perubahan, ident) {
     if (perubahan.ukuran !== undefined && String(perubahan.ukuran || '').trim() !== String(r.Ukuran || '')) { ubah.Ukuran = String(perubahan.ukuran || '').trim().slice(0, 60); log.push('ukuran: ' + (r.Ukuran || '—') + ' → ' + (ubah.Ukuran || '—')); }
     if (perubahan.topDari !== undefined && topDariValid_(perubahan.topDari) !== topDariValid_(r.TOP_Dari)) { ubah.TOP_Dari = topDariValid_(perubahan.topDari); log.push('TOP dihitung dari ' + (ubah.TOP_Dari === 'DOKUMEN' ? 'tanggal SO' : 'tanggal kirim')); }
     if (!log.length) return { ok: true, berubah: false };
+    /* v13.5: harga baris yang sudah dikirim mengubah penjualan bulan itu — ditolak kalau bulannya sudah ditutup */
+    if (ubah.Harga_Per_Kg !== undefined) pengirimanSo_(id).forEach(function (x) {
+      if (bulanTertutup_(x.Tanggal)) throw new Error('Harga tidak bisa diubah: pengiriman baris ini tanggal ' + String(x.Tanggal).slice(0, 10) + ' ada di bulan yang sudah ditutup.');
+    });
     var stempel = Utilities.formatDate(new Date(), APP.zona, 'dd/MM HH:mm') + ' ' + u.nama + ': ' + log.join('; ');
     ubah.Log_Edit = [r.Log_Edit, stempel].filter(String).join('\n');
     ubahBaris_(SHEET.SO, r._baris, ubah);
@@ -101,7 +114,45 @@ function ubahSo(id, perubahan, ident) {
   } finally { lock.releaseLock(); }
 }
 
-function batalkanSo(id, alasan, ident) {
+/** Pengiriman KELUAR (yang dihitung) untuk satu baris SO. */
+function pengirimanSo_(idSo) {
+  return baca_(SHEET.PENGIRIMAN).filter(function (x) { return x.ID_SO === idSo && x.Jenis === JENIS_PENGIRIMAN.KELUAR && dihitung_(x); });
+}
+/* v13.5 (Max 8 Des 2026): SO yang sudah dikirim / selesai boleh dihapus. Pengirimannya ikut dibatalkan (stok kembali) —
+   hanya kalau pengguna sudah menyetujuinya (opsi.ikutPengiriman) dan punya akses Gudang (atau Admin). DO yang tidak
+   punya baris lagi ikut dibatalkan (surat jalannya mati); DO yang masih punya baris lain tetap, total & rinciannya menyesuaikan. */
+function cekBatalSo_(u, r, opsi) {
+  if (r.Status === STATUS_SO.DIBATALKAN) throw new Error('SO sudah dibatalkan.');
+  var kirim = pengirimanSo_(r.ID);
+  if (!kirim.length) return kirim;
+  var kg = kirim.reduce(function (t, x) { return t + angka_(x.Qty_Kg); }, 0);
+  if (!opsi || !opsi.ikutPengiriman) throw new Error('Sudah ada pengiriman untuk baris SO ini (' + r.No_SO + ' · ' + r.Nama_Item + ' ' + bulat_(kg, 2) + ' kg). Kalau dihapus, pengirimannya ikut dibatalkan dan stok kembali — konfirmasi dulu.');
+  if (!bolehAdmin_(u) && !bolehModul_(u, MODUL.GUDANG)) throw new Error('Pengiriman SO ini ikut dibatalkan, jadi perlu akses Gudang. Minta manager atau admin.');
+  kirim.forEach(function (x) {
+    if (bulanTertutup_(x.Tanggal)) throw new Error('Pengiriman tanggal ' + String(x.Tanggal).slice(0, 10) + ' ada di bulan yang sudah ditutup — SO ' + r.No_SO + ' tidak bisa dihapus.');
+    if (!dalamBatasEdit_(x)) throw new Error('Pengiriman tanggal ' + String(x.Tanggal).slice(0, 10) + ' sudah lewat ' + maksEditHari_() + ' hari — SO ' + r.No_SO + ' tidak bisa dihapus.');
+  });
+  return kirim;
+}
+function terapkanBatalSo_(u, r, alasan, kirim) {
+  var now = new Date(), kg = 0, kir = {};
+  kirim.forEach(function (x) {
+    kg += angka_(x.Qty_Kg);
+    ubahBaris_(SHEET.PENGIRIMAN, x._baris, { Status: STATUS_TRANSFER.DIBATALKAN, Ditinjau_Oleh: u.nama, Waktu_Tinjau: now,
+      Catatan_Tinjau: [x.Catatan_Tinjau, 'SO ' + r.No_SO + ' dihapus: ' + alasan].filter(String).join(' | ') });
+    catatLog_('REVIEW', x.ID, STATUS_TRANSFER.DIBATALKAN + ' • ikut SO ' + r.No_SO + ' dihapus');
+    if (x.ID_Kiriman) kir[x.ID_Kiriman] = 1;
+  });
+  var stempel = Utilities.formatDate(now, APP.zona, 'dd/MM HH:mm') + ' ' + u.nama + ': dibatalkan' + (alasan ? ' — ' + alasan : '') +
+                (kirim.length ? ' (pengiriman ' + bulat_(kg, 2) + ' kg ikut dibatalkan)' : '');
+  ubahBaris_(SHEET.SO, r._baris, { Status: STATUS_SO.DIBATALKAN, Log_Edit: [r.Log_Edit, stempel].filter(String).join('\n') });
+  if (kirim.length) sinkronSo_(r.ID);
+  Object.keys(kir).forEach(function (k) { rapikanKirimanSesudahBatal_(k, u, r.Nama_Item + ' ' + bulat_(kg, 2) + ' kg (' + r.No_SO + ') dibatalkan karena SO dihapus'); });
+  catatLog_('SO_BATAL', r.ID, (alasan || '') + (kirim.length ? ' • pengiriman ' + bulat_(kg, 2) + ' kg ikut dibatalkan' : ''));
+  return { kg: kg, pengiriman: kirim.length, kiriman: Object.keys(kir).length };
+}
+/** Batalkan satu baris SO. opsi.ikutPengiriman = true → pengirimannya ikut dibatalkan (v13.5). */
+function batalkanSo(id, alasan, ident, opsi) {
   var u = penggunaSaatIni_(ident);
   if (!bolehSo_(u)) throw new Error('Hanya akun dengan akses Sales order yang bisa membatalkan SO.');
   alasan = alasanWajib_(alasan);
@@ -110,12 +161,29 @@ function batalkanSo(id, alasan, ident) {
   lupakanMemo_();
   try {
     var r = cariEntri_(SHEET.SO, id);
-    if (r.Status === STATUS_SO.DIBATALKAN) throw new Error('SO sudah dibatalkan.');
-    if (angka_(r.Qty_Dikirim_Kg) > 0) throw new Error('Sudah ada pengiriman untuk baris SO ini — kurangi qty saja, jangan batalkan.');
-    var stempel = Utilities.formatDate(new Date(), APP.zona, 'dd/MM HH:mm') + ' ' + u.nama + ': dibatalkan' + (alasan ? ' — ' + alasan : '');
-    ubahBaris_(SHEET.SO, r._baris, { Status: STATUS_SO.DIBATALKAN, Log_Edit: [r.Log_Edit, stempel].filter(String).join('\n') });
-    catatLog_('SO_BATAL', id, alasan || '');
-    return { ok: true };
+    var kirim = cekBatalSo_(u, r, opsi);
+    var h = terapkanBatalSo_(u, r, alasan, kirim);
+    var dok = tutupDokumenJikaBatalSemua_('SO', r.No_SO, u, alasan);
+    return { ok: true, pengirimanDibatalkan: h.pengiriman, kg: bulat_(h.kg, 2), dokumenDibatalkan: dok };
+  } finally { lock.releaseLock(); }
+}
+/** v13.5: hapus satu SO (semua baris aktif). Semua baris dicek dulu, baru dibatalkan — tidak ada yang setengah jalan. */
+function hapusSo(noSo, alasan, ident, opsi) {
+  var u = penggunaSaatIni_(ident);
+  if (!bolehSo_(u)) throw new Error('Hanya akun dengan akses Sales order yang bisa menghapus SO.');
+  alasan = alasanWajib_(alasan);
+  var lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  lupakanMemo_();
+  try {
+    var baris = baca_(SHEET.SO).filter(function (r) { return String(r.No_SO) === String(noSo) && r.Status !== STATUS_SO.DIBATALKAN; });
+    if (!baris.length) throw new Error('SO ' + noSo + ' tidak ditemukan / sudah dibatalkan.');
+    var cek = baris.map(function (r) { return cekBatalSo_(u, r, opsi); });
+    var kg = 0, n = 0;
+    baris.forEach(function (r, i) { var h = terapkanBatalSo_(u, cariEntri_(SHEET.SO, r.ID), alasan, cek[i]); kg += h.kg; n += h.pengiriman; });
+    var dok = tutupDokumenJikaBatalSemua_('SO', noSo, u, alasan);
+    catatLog_('SO_HAPUS', String(noSo), alasan + ' • ' + baris.length + ' baris' + (n ? ' • pengiriman ' + bulat_(kg, 2) + ' kg ikut dibatalkan' : ''));
+    return { ok: true, baris: baris.length, pengirimanDibatalkan: n, kg: bulat_(kg, 2), dokumenDibatalkan: dok };
   } finally { lock.releaseLock(); }
 }
 

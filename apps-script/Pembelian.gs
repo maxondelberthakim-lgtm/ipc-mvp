@@ -386,7 +386,14 @@ function ubahPo(id, perubahan, ident) {
   try {
     var r = cariEntri_(SHEET.PO, id);
     if (r.Status === STATUS_PO.DIBATALKAN) throw new Error('PO sudah dibatalkan.');
-    var ubah = {}, log = [];
+    var ubah = {}, log = [], hargaTerima = null;
+    /* v13.5: barang boleh diganti selama baris ini belum ada penerimaan */
+    if (perubahan.kode !== undefined && String(perubahan.kode || '') && String(perubahan.kode) !== String(r.Kode_Item)) {
+      if (angka_(r.Qty_Diterima_Kg) > 0) throw new Error('Barang tidak bisa diganti karena sudah ada penerimaan (' + angka_(r.Qty_Diterima_Kg) + ' kg).');
+      var itB = petaItem_()[perubahan.kode];
+      if (!itB || String(itB.aktif).toUpperCase() === 'TIDAK') throw new Error('Barang tidak dikenal / sudah nonaktif: ' + perubahan.kode);
+      ubah.Kode_Item = itB.kode; ubah.Nama_Item = itB.nama; log.push('barang: ' + r.Nama_Item + ' → ' + itB.nama);
+    }
     if (perubahan.qty !== undefined) {
       var q = angka_(perubahan.qty);
       if (q <= 0) throw new Error('Qty harus > 0.');
@@ -396,7 +403,7 @@ function ubahPo(id, perubahan, ident) {
     if (perubahan.harga !== undefined) {
       var h = angka_(perubahan.harga);
       if (h <= 0) throw new Error('Harga harus > 0.');
-      if (h !== angka_(r.Harga_Per_Kg)) { ubah.Harga_Per_Kg = h; log.push('harga: ' + angka_(r.Harga_Per_Kg) + ' → ' + h); }
+      if (h !== angka_(r.Harga_Per_Kg)) { ubah.Harga_Per_Kg = h; log.push('harga: ' + angka_(r.Harga_Per_Kg) + ' → ' + h); hargaTerima = h; }
     }
     if (perubahan.spesifikasi !== undefined && String(perubahan.spesifikasi) !== String(r.Spesifikasi || '')) { ubah.Spesifikasi = perubahan.spesifikasi; log.push('spesifikasi diubah'); }
     if (perubahan.perkiraanDatang !== undefined && String(perubahan.perkiraanDatang) !== String(r.Perkiraan_Datang || '')) { ubah.Perkiraan_Datang = perubahan.perkiraanDatang; log.push('perkiraan datang: ' + (r.Perkiraan_Datang || '—') + ' → ' + (perubahan.perkiraanDatang || '—')); }
@@ -405,16 +412,70 @@ function ubahPo(id, perubahan, ident) {
     if (perubahan.topDari !== undefined && topDariValid_(perubahan.topDari) !== topDariValid_(r.TOP_Dari)) { ubah.TOP_Dari = topDariValid_(perubahan.topDari); log.push('TOP dihitung dari ' + (ubah.TOP_Dari === 'DOKUMEN' ? 'tanggal PO' : 'tanggal diterima')); }
     if (perubahan.catatan !== undefined && String(perubahan.catatan) !== String(r.Catatan || '')) { ubah.Catatan = perubahan.catatan; log.push('catatan diubah'); }
     if (!log.length) return { ok: true, berubah: false };
+    /* v13.5: harga baris yang sudah diterima ikut ke penerimaannya (sama seperti validasi invoice) — kecuali bulannya sudah ditutup */
+    var terima = hargaTerima === null ? [] : penerimaanPo_(id);
+    terima.forEach(function (x) {
+      if (bulanTertutup_(x.Tanggal)) throw new Error('Harga tidak bisa diubah: penerimaan PO ini tanggal ' + String(x.Tanggal).slice(0, 10) + ' ada di bulan yang sudah ditutup.');
+    });
     var stempel = Utilities.formatDate(new Date(), APP.zona, 'dd/MM HH:mm') + ' ' + u.nama + ': ' + log.join('; ');
     ubah.Log_Edit = [r.Log_Edit, stempel].filter(String).join('\n');
     ubahBaris_(SHEET.PO, r._baris, ubah);
+    terima.forEach(function (x) {
+      var st = Utilities.formatDate(new Date(), APP.zona, 'dd/MM HH:mm') + ' ' + u.nama + ': harga ikut PO ' + r.No_PO + ': ' + angka_(x.Harga_Per_Kg) + ' → ' + hargaTerima;
+      ubahBaris_(SHEET.PENERIMAAN, x._baris, { Harga_Per_Kg: hargaTerima, Log_Edit: [x.Log_Edit, st].filter(String).join('\n') });
+    });
     if (ubah.Qty_Kg !== undefined) sinkronPo_(id); else sinkronJatuhTempoPo_(r.No_PO);
-    catatLog_('PO_UBAH', id, log.join('; '));
-    return { ok: true, berubah: true, log: log };
+    catatLog_('PO_UBAH', id, log.join('; ') + (terima.length ? ' • harga ' + terima.length + ' penerimaan ikut diubah' : ''));
+    return { ok: true, berubah: true, log: log, penerimaanIkut: terima.length };
   } finally { lock.releaseLock(); }
 }
 
-function batalkanPo(id, alasan, ident) {
+/** Penerimaan MASUK (yang dihitung) yang merujuk satu baris PO. */
+function penerimaanPo_(idPo) {
+  return baca_(SHEET.PENERIMAAN).filter(function (x) { return x.ID_PO === idPo && x.Jenis === JENIS_PENERIMAAN.MASUK && dihitung_(x); });
+}
+
+/* v13.5 (Max 8 Des 2026): PO yang sudah diterima / selesai boleh dihapus. Penerimaannya ikut dibatalkan (stok turun) —
+   hanya kalau pengguna sudah menyetujuinya (opsi.ikutPenerimaan) dan punya akses Gudang (atau Admin). Ditolak kalau ada
+   penerimaan di bulan yang sudah ditutup, lewat MAKS_EDIT_HARI, sudah ada retur ke supplier, atau sudah ada invoice supplier. */
+function cekBatalPo_(u, r, opsi) {
+  if (r.Status === STATUS_PO.DIBATALKAN) throw new Error('PO sudah dibatalkan.');
+  var terima = penerimaanPo_(r.ID);
+  if (!terima.length) return terima;
+  var kg = terima.reduce(function (t, x) { return t + angka_(x.Qty_Kg); }, 0);
+  if (!opsi || !opsi.ikutPenerimaan) throw new Error('PO ' + r.No_PO + ' (' + r.Nama_Item + ') sudah ada penerimaan (' + bulat_(kg, 2) + ' kg). Kalau dihapus, penerimaannya ikut dibatalkan dan stok berkurang — konfirmasi dulu.');
+  if (!bolehAdmin_(u) && !bolehModul_(u, MODUL.GUDANG)) throw new Error('Penerimaan PO ini ikut dibatalkan, jadi perlu akses Gudang. Minta manager atau admin.');
+  var ids = {};
+  terima.forEach(function (x) {
+    if (bulanTertutup_(x.Tanggal)) throw new Error('Penerimaan tanggal ' + String(x.Tanggal).slice(0, 10) + ' ada di bulan yang sudah ditutup — PO ' + r.No_PO + ' tidak bisa dihapus.');
+    if (!dalamBatasEdit_(x)) throw new Error('Penerimaan tanggal ' + String(x.Tanggal).slice(0, 10) + ' sudah lewat ' + maksEditHari_() + ' hari — PO ' + r.No_PO + ' tidak bisa dihapus.');
+    ids[x.ID] = 1;
+  });
+  baca_(SHEET.PENERIMAAN).forEach(function (x) {
+    if (x.ID_Penerimaan_Asal && ids[x.ID_Penerimaan_Asal] && dihitung_(x)) throw new Error('Penerimaan PO ' + r.No_PO + ' sudah ada retur ke supplier (' + x.ID + ') — batalkan returnya dulu.');
+  });
+  baca_(SHEET.INVOICE).forEach(function (v) {
+    if (String(v.No_PO) === String(r.No_PO) && (v.Status === STATUS_INVOICE.MENUNGGU || v.Status === STATUS_INVOICE.VALID)) throw new Error('PO ' + r.No_PO + ' sudah ada invoice supplier ' + v.No_Invoice + ' (' + v.Status + ') — PO tidak bisa dihapus.');
+  });
+  return terima;
+}
+function terapkanBatalPo_(u, r, alasan, terima) {
+  var now = new Date(), kg = 0;
+  terima.forEach(function (x) {
+    kg += angka_(x.Qty_Kg);
+    ubahBaris_(SHEET.PENERIMAAN, x._baris, { Status: STATUS_TRANSFER.DIBATALKAN, Ditinjau_Oleh: u.nama, Waktu_Tinjau: now,
+      Catatan_Tinjau: [x.Catatan_Tinjau, 'PO ' + r.No_PO + ' dihapus: ' + alasan].filter(String).join(' | ') });
+    catatLog_('REVIEW', x.ID, STATUS_TRANSFER.DIBATALKAN + ' • ikut PO ' + r.No_PO + ' dihapus');
+  });
+  var stempel = Utilities.formatDate(now, APP.zona, 'dd/MM HH:mm') + ' ' + u.nama + ': dibatalkan' + (alasan ? ' — ' + alasan : '') +
+                (terima.length ? ' (penerimaan ' + bulat_(kg, 2) + ' kg ikut dibatalkan)' : '');
+  ubahBaris_(SHEET.PO, r._baris, { Status: STATUS_PO.DIBATALKAN, Log_Edit: [r.Log_Edit, stempel].filter(String).join('\n') });
+  if (terima.length) sinkronPo_(r.ID);
+  catatLog_('PO_BATAL', r.ID, (alasan || '') + (terima.length ? ' • penerimaan ' + bulat_(kg, 2) + ' kg ikut dibatalkan' : ''));
+  return { kg: kg, penerimaan: terima.length };
+}
+/** Batalkan satu baris PO. opsi.ikutPenerimaan = true → penerimaannya ikut dibatalkan (v13.5). */
+function batalkanPo(id, alasan, ident, opsi) {
   var u = penggunaSaatIni_(ident);
   if (!bolehPo_(u)) throw new Error('Hanya Manager / Admin yang bisa membatalkan PO.');
   alasan = alasanWajib_(alasan);
@@ -423,12 +484,43 @@ function batalkanPo(id, alasan, ident) {
   lupakanMemo_();   // di dalam lock: baca ulang dari sheet, jangan pakai memo sebelum lock
   try {
     var r = cariEntri_(SHEET.PO, id);
-    if (angka_(r.Qty_Diterima_Kg) > 0) throw new Error('PO sudah ada penerimaan (' + angka_(r.Qty_Diterima_Kg) + ' kg) — tidak bisa dibatalkan, ubah qty-nya saja.');
-    var stempel = Utilities.formatDate(new Date(), APP.zona, 'dd/MM HH:mm') + ' ' + u.nama + ': dibatalkan' + (alasan ? ' — ' + alasan : '');
-    ubahBaris_(SHEET.PO, r._baris, { Status: STATUS_PO.DIBATALKAN, Log_Edit: [r.Log_Edit, stempel].filter(String).join('\n') });
-    catatLog_('PO_BATAL', id, alasan || '');
-    return { ok: true };
+    var terima = cekBatalPo_(u, r, opsi);
+    var h = terapkanBatalPo_(u, r, alasan, terima);
+    var dok = tutupDokumenJikaBatalSemua_('PO', r.No_PO, u, alasan);
+    return { ok: true, penerimaanDibatalkan: h.penerimaan, kg: bulat_(h.kg, 2), dokumenDibatalkan: dok };
   } finally { lock.releaseLock(); }
+}
+/** v13.5: hapus satu PO (semua baris aktif). Semua baris dicek dulu, baru dibatalkan — tidak ada yang setengah jalan. */
+function hapusPo(noPo, alasan, ident, opsi) {
+  var u = penggunaSaatIni_(ident);
+  if (!bolehPo_(u)) throw new Error('Hanya Manager / Admin yang bisa menghapus PO.');
+  alasan = alasanWajib_(alasan);
+  var lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  lupakanMemo_();
+  try {
+    var baris = baca_(SHEET.PO).filter(function (r) { return String(r.No_PO) === String(noPo) && r.Status !== STATUS_PO.DIBATALKAN; });
+    if (!baris.length) throw new Error('PO ' + noPo + ' tidak ditemukan / sudah dibatalkan.');
+    var cek = baris.map(function (r) { return cekBatalPo_(u, r, opsi); });
+    var kg = 0, n = 0;
+    baris.forEach(function (r, i) { var h = terapkanBatalPo_(u, r, alasan, cek[i]); kg += h.kg; n += h.penerimaan; });
+    var dok = tutupDokumenJikaBatalSemua_('PO', noPo, u, alasan);
+    catatLog_('PO_HAPUS', String(noPo), alasan + ' • ' + baris.length + ' baris' + (n ? ' • penerimaan ' + bulat_(kg, 2) + ' kg ikut dibatalkan' : ''));
+    return { ok: true, baris: baris.length, penerimaanDibatalkan: n, kg: bulat_(kg, 2), dokumenDibatalkan: dok };
+  } finally { lock.releaseLock(); }
+}
+
+/** v13.5: semua baris PO / SO sudah dibatalkan → dokumennya (PO; SO + invoice) ikut dibatalkan, link-nya mati. */
+function tutupDokumenJikaBatalSemua_(jenis, nomor, u, alasan) {
+  var sheet = jenis === 'PO' ? SHEET.PO : SHEET.SO, kol = jenis === 'PO' ? 'No_PO' : 'No_SO';
+  if (baca_(sheet).some(function (r) { return String(r[kol]) === String(nomor) && r.Status !== 'DIBATALKAN'; })) return 0;
+  var jenisDok = jenis === 'PO' ? { PO: 1 } : { SO: 1, INVOICE: 1 }, n = 0;
+  var stempel = Utilities.formatDate(new Date(), APP.zona, 'dd/MM HH:mm') + ' ' + u.nama + ': dibatalkan — ' + jenis + ' ' + nomor + ' dihapus' + (alasan ? ': ' + alasan : '');
+  baca_(SHEET.DOKUMEN).forEach(function (d) {
+    if (!jenisDok[d.Jenis] || String(d.Ref) !== String(nomor) || d.Status !== 'AKTIF') return;
+    ubahBaris_(SHEET.DOKUMEN, d._baris, { Status: 'DIBATALKAN', Log_Edit: [d.Log_Edit, stempel].filter(String).join('\n') }); n++;
+  });
+  return n;
 }
 
 /** Hitung ulang Qty_Diterima & Status satu baris PO dari semua penerimaan (yang dihitung) yang merujuknya. */
