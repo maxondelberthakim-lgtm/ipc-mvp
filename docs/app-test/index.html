@@ -1447,6 +1447,16 @@ var T = {
     lblJasaPerKg:'Biaya jasa chassen per kg biji yang kembali (Rp/kg)', jasaTotal:'Total biaya jasa',
     jasaTerlaluBesar:'Biaya jasa {h} per kg? Totalnya jadi {t}. Kolom ini diisi harga PER KG, bukan total. Lanjut simpan?',
     stokMinus:'stok minus',
+    /* v13.5: ubah & hapus PO / SO yang sudah selesai */
+    hapusPo:'Hapus PO', hapusSo:'Hapus SO', poDihapus:'PO dihapus', soDihapus:'SO dihapus',
+    hapusPoKet:'Semua {n} baris PO ini dibatalkan.', hapusSoKet:'Semua {n} baris SO ini dibatalkan.',
+    hapusIkutTerima:'Sudah diterima {kg} kg {item}. Penerimaannya ikut dibatalkan, stok berkurang {kg} kg.',
+    hapusIkutTerimaSemua:'Sudah diterima {kg} kg. Penerimaannya ikut dibatalkan dan stok berkurang.',
+    hapusIkutKirim:'Sudah dikirim {kg} kg {item}. Pengirimannya ikut dibatalkan, stok kembali {kg} kg.',
+    hapusIkutKirimSemua:'Sudah dikirim {kg} kg. Pengirimannya ikut dibatalkan dan stok kembali. DO yang tidak punya barang lagi ikut dibatalkan.',
+    terimaIkutBatal:'penerimaan {kg} kg ikut dibatalkan', kirimIkutBatal:'pengiriman {kg} kg ikut dibatalkan',
+    lblBarangBaris:'Barang', hintHargaIkutTerima:'Harga baru juga dipakai untuk penerimaan PO ini yang sudah masuk.',
+    hintHargaIkutJual:'Harga baru ikut mengubah penjualan dan laba bulan pengirimannya.',
     stokBerjalan:'Stok berjalan', arusStok:'Arus stok per item',
     ketukRincian:'Ketuk item untuk lihat dari mana angkanya',
     nrStokAwal:'Stok awal', nrBeli:'Beli dari supplier', nrReturSup:'Retur ke supplier',
@@ -1756,6 +1766,16 @@ var T = {
     lblJasaPerKg:'Crushing fee per kg of pellets returned (Rp/kg)', jasaTotal:'Total fee',
     jasaTerlaluBesar:'Fee of {h} per kg? The total becomes {t}. This field takes the price PER KG, not the total. Save anyway?',
     stokMinus:'negative stock',
+    /* v13.5 */
+    hapusPo:'Delete PO', hapusSo:'Delete SO', poDihapus:'PO deleted', soDihapus:'SO deleted',
+    hapusPoKet:'All {n} lines of this PO are cancelled.', hapusSoKet:'All {n} lines of this SO are cancelled.',
+    hapusIkutTerima:'Already received {kg} kg {item}. The receipt is cancelled too, stock drops by {kg} kg.',
+    hapusIkutTerimaSemua:'Already received {kg} kg. The receipts are cancelled too and stock drops.',
+    hapusIkutKirim:'Already shipped {kg} kg {item}. The shipment is cancelled too, stock returns {kg} kg.',
+    hapusIkutKirimSemua:'Already shipped {kg} kg. The shipments are cancelled too and stock returns. Delivery orders left empty are cancelled.',
+    terimaIkutBatal:'receipt of {kg} kg cancelled too', kirimIkutBatal:'shipment of {kg} kg cancelled too',
+    lblBarangBaris:'Item', hintHargaIkutTerima:'The new price also applies to receipts already recorded for this PO.',
+    hintHargaIkutJual:'The new price also changes sales and profit of the shipping month.',
     stokBerjalan:'Running stock', arusStok:'Stock flow by item',
     ketukRincian:'Tap an item to see where the number comes from',
     nrStokAwal:'Opening stock', nrBeli:'Bought from supplier', nrReturSup:'Returned to supplier',
@@ -5158,12 +5178,13 @@ function kartuPo(no, baris){
     baris.map(function(b){ return barisPoHtml(b, lihat, tutup); }).join('') +
     (b0.catatan ? '<div class="kv"><span>'+esc(t('lblCatatan'))+'</span><b>'+esc(b0.catatan)+'</b></div>' : '') +
     '<div class="btnrow" style="margin-top:10px">' + (S.ctx && S.ctx.modul && S.ctx.modul.PO && st!=='DIBATALKAN' ? '<button class="btn sec sm" onclick="bukaDok(\'PO\',\''+esc(no)+'\')">'+ikon('dokumen')+''+esc(t('dokPo'))+'</button>' : '') +
-    (lihat && dit > 0 && st!=='DIBATALKAN' ? '<button class="btn sec sm" onclick="poKeInvoice(\''+esc(no)+'\')">'+ikon('nota')+''+esc(t('invUnggah'))+'</button>' : '') + '</div>' +
+    (lihat && dit > 0 && st!=='DIBATALKAN' ? '<button class="btn sec sm" onclick="poKeInvoice(\''+esc(no)+'\')">'+ikon('nota')+''+esc(t('invUnggah'))+'</button>' : '') +
+    (S.ctx && S.ctx.bisaPo && st!=='DIBATALKAN' ? '<button class="btn ghost sm" onclick="hapusPoUI(\''+esc(no)+'\')">'+ikon('sampah')+''+esc(t('hapusPo'))+'</button>' : '') + '</div>' +
   '</div></div>';
 }
 function barisPoHtml(b, lihat, tutup){
   var pct = b.qty > 0 ? Math.min(100, b.diterima / b.qty * 100) : 0;
-  var bisaUbah = !tutup && b.status!=='SELESAI' && b.status!=='DIBATALKAN' && S.ctx && S.ctx.bisaPo;
+  var bisaUbah = b.status!=='DIBATALKAN' && S.ctx && S.ctx.bisaPo;   // v13.5: baris SELESAI juga bisa diubah / dibatalkan
   return '<div class="listrow" id="por-'+esc(b.id)+'">' +
     '<div style="display:flex;align-items:baseline;gap:9px"><b style="flex:1;font-size:14px">'+esc(b.item)+'</b>' +
       '<span style="font-size:16px;font-weight:700;font-variant-numeric:tabular-nums">'+n2(b.qty)+' kg</span>'+(b.status==='DIBATALKAN'?pillPo(b.status):'')+'</div>' +
@@ -5184,13 +5205,21 @@ function cariPoBaris(id){
   Object.keys(g).forEach(function(no){ g[no].forEach(function(b){ if (b.id === id) hasil = b; }); });
   return hasil;
 }
+/* v13.5: pilihan barang di form ubah — hanya selama baris belum diterima / dikirim. Barang yang sekarang selalu ikut. */
+function pilihanBarangUbah(mode, kode, nama){
+  var daftar = itemsFilter(mode), ada = daftar.some(function(i){ return i.kode === kode; });
+  return (ada ? '' : '<option value="'+esc(kode)+'" selected>'+esc(nama)+'</option>') +
+    daftar.map(function(i){ return '<option value="'+esc(i.kode)+'"'+(i.kode===kode?' selected':'')+'>'+esc(i.nama)+'</option>'; }).join('');
+}
 function poEditBaris(id){
   var b = cariPoBaris(id), el = $('por-'+id); if (!b || !el) return;
-  el.innerHTML = '<b style="font-size:14px">'+esc(b.item)+'</b>' +
+  el.innerHTML = (b.diterima > 0 ? '<b style="font-size:14px">'+esc(b.item)+'</b>' :
+      '<div class="field" style="margin:0"><label>'+esc(t('lblBarangBaris'))+'</label><select id="pe-kode-'+esc(id)+'">'+pilihanBarangUbah('bahan', b.kode, b.item)+'</select></div>') +
     '<div class="row" style="margin-top:8px"><input type="number" inputmode="decimal" step="any" min="0" id="pe-qty-'+esc(id)+'" value="'+esc(b.qty)+'" placeholder="'+esc(t('qty'))+'">' +
       '<div class="w90"><input value="kg" readonly style="background:#f3f4f6;text-align:center;font-weight:600"></div></div>' +
     (lihatHpp() ? '<div class="row" style="margin-top:8px"><input type="number" inputmode="decimal" step="any" min="0" id="pe-harga-'+esc(id)+'" value="'+esc(b.harga)+'" placeholder="'+esc(t('lblHargaBeli'))+'">' +
-      '<div class="w90"><input value="Rp/kg" readonly style="background:#f3f4f6;text-align:center;font-weight:600"></div></div>' : '') +
+      '<div class="w90"><input value="Rp/kg" readonly style="background:#f3f4f6;text-align:center;font-weight:600"></div></div>' +
+      (b.diterima > 0 ? '<div class="hint">'+esc(t('hintHargaIkutTerima'))+'</div>' : '') : '') +
     '<input style="margin-top:8px" id="pe-spek-'+esc(id)+'" value="'+esc(b.spesifikasi)+'" placeholder="'+esc(t('lblSpek'))+'">' +
     '<div class="row" style="margin-top:8px"><div class="field" style="flex:1"><label>'+esc(t('lblPerkiraan'))+'</label><input type="date" id="pe-datang-'+esc(id)+'" value="'+esc(b.perkiraanDatang)+'"></div>' +
       '<div class="field" style="flex:1"><label>'+esc(t('lblTop'))+'</label><input type="number" inputmode="numeric" min="0" max="365" id="pe-top-'+esc(id)+'" value="'+esc(b.topHari||0)+'"></div></div>' +
@@ -5202,16 +5231,33 @@ function poEditBaris(id){
 function simpanUbahPo(id){
   var p = { qty: $('pe-qty-'+id).value, spesifikasi: $('pe-spek-'+id).value, perkiraanDatang: $('pe-datang-'+id).value, topHari: $('pe-top-'+id).value, topDari: $('pe-topdari-'+id).value, ukuran: $('pe-uk-'+id).value };
   var h = $('pe-harga-'+id); if (h) p.harga = h.value;
+  var kd = $('pe-kode-'+id), b0 = cariPoBaris(id); if (kd && b0 && kd.value !== b0.kode) p.kode = kd.value;
   var btn = $('pe-btn-'+id); sibuk(btn, true);
   panggil('ubahPo',[id, p, S.ident]).then(function(r){
     toast(r.berubah ? t('tersimpanEdit') : t('tanpaPerubahan'), r.berubah ? 'ok' : '');
     muatKonteks(true); segPo(S.poTab);
   }).catch(function(e){ sibuk(btn,false); toast(e.message,'bad'); });
 }
+/* v13.5: baris yang sudah diterima boleh dibatalkan — penerimaannya ikut dibatalkan (disebut jelas di popup) */
 async function batalPoUI(id){
-  var alasan = await yakinHapus('PO ' + (APA[id] || id), 'alasanBatalPo'); if (alasan === null) return;
-  panggil('batalkanPo',[id, alasan, S.ident]).then(function(){
-    toast(t('poDibatalkan'), 'ok'); muatKonteks(true); segPo(S.poTab);
+  var b = cariPoBaris(id), ikut = !!(b && b.diterima > 0);
+  var ket = ikut ? t('hapusIkutTerima').replace(/\{kg\}/g, n2(b.diterima)).replace('{item}', b.item) : '';
+  var alasan = await yakinHapus('PO ' + (APA[id] || id), 'alasanBatalPo', false, ket); if (alasan === null) return;
+  panggil('batalkanPo',[id, alasan, S.ident, { ikutPenerimaan: ikut }]).then(function(r){
+    toast(t('poDibatalkan') + (r && r.penerimaanDibatalkan ? ' · ' + t('terimaIkutBatal').replace('{kg}', n2(r.kg)) : ''), 'ok'); muatKonteks(true); segPo(S.poTab);
+  }).catch(function(e){ toast(e.message,'bad'); });
+}
+/* v13.5 (Max 8 Des): hapus seluruh PO, juga yang sudah selesai */
+async function hapusPoUI(no){
+  /* semua baris PO ini dari server — tab Aktif hanya memuat baris yang masih terbuka, tab Selesai hanya yang selesai */
+  var semua; try { semua = await panggil('daftarPo', [S.ident, 'SEMUA', 3650]); } catch (e) { toast(e.message, 'bad'); return; }
+  var baris = semua.filter(function(b){ return b.noPo === no && b.status !== 'DIBATALKAN'; });
+  if (!baris.length) return;
+  var kg = baris.reduce(function(a, b){ return a + (b.diterima || 0); }, 0);
+  var ket = t('hapusPoKet').replace('{n}', baris.length) + (kg > 0 ? '\n' + t('hapusIkutTerimaSemua').replace(/\{kg\}/g, n2(kg)) : '');
+  var alasan = await yakinHapus('PO ' + no + ' · ' + baris[0].supplier, 'alasanBatalPo', true, ket); if (alasan === null) return;
+  panggil('hapusPo',[no, alasan, S.ident, { ikutPenerimaan: kg > 0 }]).then(function(r){
+    toast(t('poDihapus') + (r && r.penerimaanDibatalkan ? ' · ' + t('terimaIkutBatal').replace('{kg}', n2(r.kg)) : ''), 'ok'); muatKonteks(true); segPo(S.poTab);
   }).catch(function(e){ toast(e.message,'bad'); });
 }
 function poFormBaru(){
@@ -5575,14 +5621,15 @@ function kartuSo(no, baris){
     blokDoSo(no, baris, b0, tutup, modePilih || modePisah) +
     (S.ctx && S.ctx.bisaSo && st!=='DIBATALKAN' && !modePilih && !modePisah ? '<div class="btnrow" style="margin-top:10px;flex-wrap:wrap"><button class="btn sec sm" onclick="bukaDok(\'SO\',\''+esc(no)+'\')">'+ikon('dokumen')+''+esc(t('dokSo'))+'</button><button class="btn sec sm" onclick="bukaDok(\'INVOICE\',\''+esc(no)+'\')">'+ikon('nota')+''+esc(t('dokInvoice'))+'</button>' +
       (!tutup ? '<button class="btn sec sm" onclick="soTambahItem(\''+esc(no)+'\')">'+esc(t('soTambahItem'))+'</button>' : '') +
-      (!tutup && aktifN >= 2 ? '<button class="btn ghost sm" onclick="mulaiPisahSo(\''+esc(no)+'\')">'+teksIkon(t('soPisah'))+'</button>' : '') + '</div>' : '') +
+      (!tutup && aktifN >= 2 ? '<button class="btn ghost sm" onclick="mulaiPisahSo(\''+esc(no)+'\')">'+teksIkon(t('soPisah'))+'</button>' : '') +
+      '<button class="btn ghost sm" onclick="hapusSoUI(\''+esc(no)+'\')">'+ikon('sampah')+''+esc(t('hapusSo'))+'</button>' + '</div>' : '') +
     '<div id="soTambah-'+esc(no)+'"></div>' +
   '</div></div>';
 }
 function barisSoHtml(b, lihat, tutup){
   var pct = b.qty > 0 ? Math.min(100, b.dikirim / b.qty * 100) : 0;
   var aktif = b.status!=='SELESAI' && b.status!=='DIBATALKAN';
-  var bisaUbah = !tutup && aktif && S.ctx && S.ctx.bisaSo;
+  var bisaUbah = b.status!=='DIBATALKAN' && S.ctx && S.ctx.bisaSo;   // v13.5: baris SELESAI juga bisa diubah / dibatalkan
   var st = (S.ctx && S.ctx.stok && S.ctx.stok[b.kode]) || null;
   var kurang = st && aktif && b.sisa > st.gbj + 0.0001;
   var modePisah = !!(S.soPisah && S.soPisah.no === b.noSo), modeMana = modePisah || !!S.soPilih;
@@ -5597,7 +5644,7 @@ function barisSoHtml(b, lihat, tutup){
       (lihat ? ' · '+rp(b.harga)+'/kg = '+rp(b.nilai) : '')+'</div>' +
     (b.ukuran ? '<div class="spek">'+ikon('penggaris','tx')+' '+esc(t('ukuranS'))+' '+esc(b.ukuran)+'</div>' : '') +
     (b.logEdit ? '<div style="font-size:11px;color:var(--muted);white-space:pre-line;margin-top:3px"><i>'+esc(b.logEdit)+'</i></div>' : '') +
-    (aktif && !tutup && !modeMana && bisaUbah ? '<div class="btnrow" style="margin-top:7px;justify-content:flex-end">' +
+    (!modeMana && bisaUbah ? '<div class="btnrow" style="margin-top:7px;justify-content:flex-end">' +
         apa(b.id, (b.noSo || '') + ' · ' + b.item + ' ' + n2(b.qty) + ' kg') +
         '<button class="btn ghost xs" onclick="batalSoUI(\''+esc(b.id)+'\')">'+ikon('silang')+''+esc(t('batalSo'))+'</button>' +
         '<button class="btn sec xs" onclick="soEditBaris(\''+esc(b.id)+'\')">'+ikon('pensil')+''+esc(t('ubahSo'))+'</button></div>' : '') +
@@ -5610,12 +5657,15 @@ function cariSoBaris(id){
 }
 function soEditBaris(id){
   var b = cariSoBaris(id), el = $('sor-'+id); if (!b || !el) return;
-  el.innerHTML = '<b style="font-size:14px">'+esc(b.item)+'</b>' +
+  var bisaGanti = !(b.dikirim > 0) && !(b.dijadwalkan > 0);   // v13.5: barang bisa diganti selama belum dikirim / dijadwalkan di DO
+  el.innerHTML = (bisaGanti ? '<div class="field" style="margin:0"><label>'+esc(t('lblBarangBaris'))+'</label><select id="se-kode-'+esc(id)+'">'+pilihanBarangUbah('jadi', b.kode, b.item)+'</select></div>' :
+      '<b style="font-size:14px">'+esc(b.item)+'</b>') +
     '<div class="field" style="margin-top:8px"><label>'+esc(t('lblUkuranBaris'))+'</label><input id="se-uk-'+esc(id)+'" value="'+esc(b.ukuran||'')+'"></div>' +
     '<div class="row" style="margin-top:8px"><input type="number" inputmode="decimal" step="any" min="0" id="se-qty-'+esc(id)+'" value="'+esc(b.qty)+'" placeholder="'+esc(t('qty'))+'">' +
       '<div class="w90"><input value="kg" readonly style="background:#f3f4f6;text-align:center;font-weight:600"></div></div>' +
     (lihatHpp() ? '<div class="row" style="margin-top:8px"><input type="number" inputmode="decimal" step="any" min="0" id="se-harga-'+esc(id)+'" value="'+esc(b.harga)+'" placeholder="'+esc(t('lblHargaJual'))+'">' +
-      '<div class="w90"><input value="Rp/kg" readonly style="background:#f3f4f6;text-align:center;font-weight:600"></div></div>' : '') +
+      '<div class="w90"><input value="Rp/kg" readonly style="background:#f3f4f6;text-align:center;font-weight:600"></div></div>' +
+      (b.dikirim > 0 ? '<div class="hint">'+esc(t('hintHargaIkutJual'))+'</div>' : '') : '') +
     '<div class="row" style="margin-top:8px"><div class="field" style="flex:1"><label>'+esc(t('lblTanggalKirim'))+'</label><input type="date" id="se-kirim-'+esc(id)+'" value="'+esc(b.tanggalKirim)+'"></div>' +
       '<div class="field" style="flex:1"><label>'+esc(t('lblTop'))+'</label><input type="number" inputmode="numeric" min="0" max="365" id="se-top-'+esc(id)+'" value="'+esc(b.topHari||0)+'"></div></div>' +
     '<div class="field"><label>'+esc(t('topDari'))+'</label><select id="se-topdari-'+esc(id)+'"><option value="KIRIM"'+(b.topDari!=='DOKUMEN'?' selected':'')+'>'+esc(t('topDariKirimSo'))+'</option><option value="DOKUMEN"'+(b.topDari==='DOKUMEN'?' selected':'')+'>'+esc(t('topDariDokSo'))+'</option></select></div>' +
@@ -5626,16 +5676,33 @@ function soEditBaris(id){
 function simpanUbahSo(id){
   var p = { qty: $('se-qty-'+id).value, tanggalKirim: $('se-kirim-'+id).value, catatan: $('se-cat-'+id).value, topHari: $('se-top-'+id).value, topDari: $('se-topdari-'+id).value, ukuran: $('se-uk-'+id).value };
   var h = $('se-harga-'+id); if (h) p.harga = h.value;
+  var kd = $('se-kode-'+id), b0 = cariSoBaris(id); if (kd && b0 && kd.value !== b0.kode) p.kode = kd.value;
   var btn = $('se-btn-'+id); sibuk(btn, true);
   panggil('ubahSo',[id, p, S.ident]).then(function(r){
     toast(r.berubah ? t('tersimpanEdit') : t('tanpaPerubahan'), r.berubah ? 'ok' : '');
     muatKonteks(true); segSo(S.soTab);
   }).catch(function(e){ sibuk(btn,false); toast(e.message,'bad'); });
 }
+/* v13.5: baris yang sudah dikirim boleh dibatalkan — pengirimannya ikut dibatalkan (disebut jelas di popup) */
 async function batalSoUI(id){
-  var alasan = await yakinHapus('SO ' + (APA[id] || id), 'alasanBatalSo'); if (alasan === null) return;
-  panggil('batalkanSo',[id, alasan, S.ident]).then(function(){
-    toast(t('soDibatalkan'), 'ok'); muatKonteks(true); segSo(S.soTab);
+  var b = cariSoBaris(id), ikut = !!(b && b.dikirim > 0);
+  var ket = ikut ? t('hapusIkutKirim').replace(/\{kg\}/g, n2(b.dikirim)).replace('{item}', b.item) : '';
+  var alasan = await yakinHapus('SO ' + (APA[id] || id), 'alasanBatalSo', false, ket); if (alasan === null) return;
+  panggil('batalkanSo',[id, alasan, S.ident, { ikutPengiriman: ikut }]).then(function(r){
+    toast(t('soDibatalkan') + (r && r.pengirimanDibatalkan ? ' · ' + t('kirimIkutBatal').replace('{kg}', n2(r.kg)) : ''), 'ok'); muatKonteks(true); segSo(S.soTab);
+  }).catch(function(e){ toast(e.message,'bad'); });
+}
+/* v13.5 (Max 8 Des): hapus seluruh SO, juga yang sudah selesai */
+async function hapusSoUI(no){
+  /* semua baris SO ini dari server — tab Aktif hanya memuat baris yang masih terbuka, tab Selesai hanya yang selesai */
+  var semua; try { semua = await panggil('daftarSo', [S.ident, 'SEMUA', 3650]); } catch (e) { toast(e.message, 'bad'); return; }
+  var baris = semua.filter(function(b){ return b.noSo === no && b.status !== 'DIBATALKAN'; });
+  if (!baris.length) return;
+  var kg = baris.reduce(function(a, b){ return a + (b.dikirim || 0); }, 0);
+  var ket = t('hapusSoKet').replace('{n}', baris.length) + (kg > 0 ? '\n' + t('hapusIkutKirimSemua').replace(/\{kg\}/g, n2(kg)) : '');
+  var alasan = await yakinHapus('SO ' + no + ' · ' + baris[0].customer, 'alasanBatalSo', true, ket); if (alasan === null) return;
+  panggil('hapusSo',[no, alasan, S.ident, { ikutPengiriman: kg > 0 }]).then(function(r){
+    toast(t('soDihapus') + (r && r.pengirimanDibatalkan ? ' · ' + t('kirimIkutBatal').replace('{kg}', n2(r.kg)) : ''), 'ok'); muatKonteks(true); segSo(S.soTab);
   }).catch(function(e){ toast(e.message,'bad'); });
 }
 function soFormBaru(){
