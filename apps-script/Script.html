@@ -3842,7 +3842,7 @@ function kartuPo(no, baris){
     '<div class="kv"><span>'+esc(t('total'))+'</span><b>'+n2(qty)+' kg · '+esc(t('poDiterima'))+' '+n2(dit)+' kg'+(lihat ? ' · '+rp(nilai) : '')+'</b></div>' +
     baris.map(function(b){ return barisPoHtml(b, lihat, tutup); }).join('') +
     (b0.catatan ? '<div class="kv"><span>'+esc(t('lblCatatan'))+'</span><b>'+esc(b0.catatan)+'</b></div>' : '') +
-    '<div class="btnrow" style="margin-top:10px">' + (S.ctx && S.ctx.modul && S.ctx.modul.PO && st!=='DIBATALKAN' ? '<button class="btn sec sm" onclick="bukaDok(\'PO\',\''+esc(no)+'\')">'+ikon('dokumen')+''+esc(t('dokPo'))+'</button>' : '') +
+    '<div class="btnrow" style="margin-top:10px;flex-wrap:wrap">' + (S.ctx && S.ctx.modul && S.ctx.modul.PO && st!=='DIBATALKAN' ? '<button class="btn sec sm" onclick="bukaDok(\'PO\',\''+esc(no)+'\')">'+ikon('dokumen')+''+esc(t('dokPo'))+'</button>' : '') +
     (lihat && dit > 0 && st!=='DIBATALKAN' ? '<button class="btn sec sm" onclick="poKeInvoice(\''+esc(no)+'\')">'+ikon('nota')+''+esc(t('invUnggah'))+'</button>' : '') +
     (S.ctx && S.ctx.bisaPo && st!=='DIBATALKAN' ? '<button class="btn ghost sm" onclick="hapusPoUI(\''+esc(no)+'\')">'+ikon('sampah')+''+esc(t('hapusPo'))+'</button>' : '') + '</div>' +
   '</div></div>';
