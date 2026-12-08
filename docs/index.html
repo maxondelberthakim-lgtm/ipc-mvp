@@ -1412,7 +1412,7 @@ nav button.ditekan .g{transform:scale(.88)}
 
 var APP = {
   nama: 'IPC — Inventory & Production Control',
-  versi: '13.4.0',
+  versi: '13.5.0',
   zona: 'Asia/Jakarta',
   satuan: 'kg',
   folderFoto: 'IPC Foto Bukti'
@@ -1965,12 +1965,12 @@ var RPC_WL = {
   daftarSku:1, simpanSku:1, hapusSku:1,
   siapkanOpname:1, simpanOpname:1, riwayatOpname:1,
   /* v7 */
-  simpanPo:1, ubahPo:1, batalkanPo:1, daftarPo:1, poTerbuka:1, returTersedia:1,
+  simpanPo:1, ubahPo:1, batalkanPo:1, hapusPo:1, daftarPo:1, poTerbuka:1, returTersedia:1,
   ringkasanPo:1, simpanInvoice:1, validasiInvoice:1, daftarInvoice:1,
   laporanNilaiStok:1, hitungUlangHpp:1,
   simpanKerusakan:1, daftarKerusakan:1, tinjauKerusakan:1,
   diagnosa:1, prediksiBeli:1,
-  simpanSo:1, ubahSo:1, batalkanSo:1, daftarSo:1, soTerbuka:1, gabungSo:1, pisahSo:1, tambahBarisSo:1, eksporBulanan:1, statusBackup:1,
+  simpanSo:1, ubahSo:1, batalkanSo:1, hapusSo:1, daftarSo:1, soTerbuka:1, gabungSo:1, pisahSo:1, tambahBarisSo:1, eksporBulanan:1, statusBackup:1,
   /* v9 */
   tambahMaster:1, mulaiDaurUlang:1, selesaikanDaurUlang:1, daftarDaurUlang:1, ambilDaurUlang:1,
   ubahDaurUlang:1, batalkanDaurUlang:1, laporanDaurUlang:1,
@@ -4427,7 +4427,14 @@ function ubahPo(id, perubahan, ident) {
   try {
     var r = cariEntri_(SHEET.PO, id);
     if (r.Status === STATUS_PO.DIBATALKAN) throw new Error('PO sudah dibatalkan.');
-    var ubah = {}, log = [];
+    var ubah = {}, log = [], hargaTerima = null;
+    /* v13.5: barang boleh diganti selama baris ini belum ada penerimaan */
+    if (perubahan.kode !== undefined && String(perubahan.kode || '') && String(perubahan.kode) !== String(r.Kode_Item)) {
+      if (angka_(r.Qty_Diterima_Kg) > 0) throw new Error('Barang tidak bisa diganti karena sudah ada penerimaan (' + angka_(r.Qty_Diterima_Kg) + ' kg).');
+      var itB = petaItem_()[perubahan.kode];
+      if (!itB || String(itB.aktif).toUpperCase() === 'TIDAK') throw new Error('Barang tidak dikenal / sudah nonaktif: ' + perubahan.kode);
+      ubah.Kode_Item = itB.kode; ubah.Nama_Item = itB.nama; log.push('barang: ' + r.Nama_Item + ' → ' + itB.nama);
+    }
     if (perubahan.qty !== undefined) {
       var q = angka_(perubahan.qty);
       if (q <= 0) throw new Error('Qty harus > 0.');
@@ -4437,7 +4444,7 @@ function ubahPo(id, perubahan, ident) {
     if (perubahan.harga !== undefined) {
       var h = angka_(perubahan.harga);
       if (h <= 0) throw new Error('Harga harus > 0.');
-      if (h !== angka_(r.Harga_Per_Kg)) { ubah.Harga_Per_Kg = h; log.push('harga: ' + angka_(r.Harga_Per_Kg) + ' → ' + h); }
+      if (h !== angka_(r.Harga_Per_Kg)) { ubah.Harga_Per_Kg = h; log.push('harga: ' + angka_(r.Harga_Per_Kg) + ' → ' + h); hargaTerima = h; }
     }
     if (perubahan.spesifikasi !== undefined && String(perubahan.spesifikasi) !== String(r.Spesifikasi || '')) { ubah.Spesifikasi = perubahan.spesifikasi; log.push('spesifikasi diubah'); }
     if (perubahan.perkiraanDatang !== undefined && String(perubahan.perkiraanDatang) !== String(r.Perkiraan_Datang || '')) { ubah.Perkiraan_Datang = perubahan.perkiraanDatang; log.push('perkiraan datang: ' + (r.Perkiraan_Datang || '—') + ' → ' + (perubahan.perkiraanDatang || '—')); }
@@ -4446,16 +4453,70 @@ function ubahPo(id, perubahan, ident) {
     if (perubahan.topDari !== undefined && topDariValid_(perubahan.topDari) !== topDariValid_(r.TOP_Dari)) { ubah.TOP_Dari = topDariValid_(perubahan.topDari); log.push('TOP dihitung dari ' + (ubah.TOP_Dari === 'DOKUMEN' ? 'tanggal PO' : 'tanggal diterima')); }
     if (perubahan.catatan !== undefined && String(perubahan.catatan) !== String(r.Catatan || '')) { ubah.Catatan = perubahan.catatan; log.push('catatan diubah'); }
     if (!log.length) return { ok: true, berubah: false };
+    /* v13.5: harga baris yang sudah diterima ikut ke penerimaannya (sama seperti validasi invoice) — kecuali bulannya sudah ditutup */
+    var terima = hargaTerima === null ? [] : penerimaanPo_(id);
+    terima.forEach(function (x) {
+      if (bulanTertutup_(x.Tanggal)) throw new Error('Harga tidak bisa diubah: penerimaan PO ini tanggal ' + String(x.Tanggal).slice(0, 10) + ' ada di bulan yang sudah ditutup.');
+    });
     var stempel = Utilities.formatDate(new Date(), APP.zona, 'dd/MM HH:mm') + ' ' + u.nama + ': ' + log.join('; ');
     ubah.Log_Edit = [r.Log_Edit, stempel].filter(String).join('\n');
     ubahBaris_(SHEET.PO, r._baris, ubah);
+    terima.forEach(function (x) {
+      var st = Utilities.formatDate(new Date(), APP.zona, 'dd/MM HH:mm') + ' ' + u.nama + ': harga ikut PO ' + r.No_PO + ': ' + angka_(x.Harga_Per_Kg) + ' → ' + hargaTerima;
+      ubahBaris_(SHEET.PENERIMAAN, x._baris, { Harga_Per_Kg: hargaTerima, Log_Edit: [x.Log_Edit, st].filter(String).join('\n') });
+    });
     if (ubah.Qty_Kg !== undefined) sinkronPo_(id); else sinkronJatuhTempoPo_(r.No_PO);
-    catatLog_('PO_UBAH', id, log.join('; '));
-    return { ok: true, berubah: true, log: log };
+    catatLog_('PO_UBAH', id, log.join('; ') + (terima.length ? ' • harga ' + terima.length + ' penerimaan ikut diubah' : ''));
+    return { ok: true, berubah: true, log: log, penerimaanIkut: terima.length };
   } finally { lock.releaseLock(); }
 }
 
-function batalkanPo(id, alasan, ident) {
+/** Penerimaan MASUK (yang dihitung) yang merujuk satu baris PO. */
+function penerimaanPo_(idPo) {
+  return baca_(SHEET.PENERIMAAN).filter(function (x) { return x.ID_PO === idPo && x.Jenis === JENIS_PENERIMAAN.MASUK && dihitung_(x); });
+}
+
+/* v13.5 (Max 8 Des 2026): PO yang sudah diterima / selesai boleh dihapus. Penerimaannya ikut dibatalkan (stok turun) —
+   hanya kalau pengguna sudah menyetujuinya (opsi.ikutPenerimaan) dan punya akses Gudang (atau Admin). Ditolak kalau ada
+   penerimaan di bulan yang sudah ditutup, lewat MAKS_EDIT_HARI, sudah ada retur ke supplier, atau sudah ada invoice supplier. */
+function cekBatalPo_(u, r, opsi) {
+  if (r.Status === STATUS_PO.DIBATALKAN) throw new Error('PO sudah dibatalkan.');
+  var terima = penerimaanPo_(r.ID);
+  if (!terima.length) return terima;
+  var kg = terima.reduce(function (t, x) { return t + angka_(x.Qty_Kg); }, 0);
+  if (!opsi || !opsi.ikutPenerimaan) throw new Error('PO ' + r.No_PO + ' (' + r.Nama_Item + ') sudah ada penerimaan (' + bulat_(kg, 2) + ' kg). Kalau dihapus, penerimaannya ikut dibatalkan dan stok berkurang — konfirmasi dulu.');
+  if (!bolehAdmin_(u) && !bolehModul_(u, MODUL.GUDANG)) throw new Error('Penerimaan PO ini ikut dibatalkan, jadi perlu akses Gudang. Minta manager atau admin.');
+  var ids = {};
+  terima.forEach(function (x) {
+    if (bulanTertutup_(x.Tanggal)) throw new Error('Penerimaan tanggal ' + String(x.Tanggal).slice(0, 10) + ' ada di bulan yang sudah ditutup — PO ' + r.No_PO + ' tidak bisa dihapus.');
+    if (!dalamBatasEdit_(x)) throw new Error('Penerimaan tanggal ' + String(x.Tanggal).slice(0, 10) + ' sudah lewat ' + maksEditHari_() + ' hari — PO ' + r.No_PO + ' tidak bisa dihapus.');
+    ids[x.ID] = 1;
+  });
+  baca_(SHEET.PENERIMAAN).forEach(function (x) {
+    if (x.ID_Penerimaan_Asal && ids[x.ID_Penerimaan_Asal] && dihitung_(x)) throw new Error('Penerimaan PO ' + r.No_PO + ' sudah ada retur ke supplier (' + x.ID + ') — batalkan returnya dulu.');
+  });
+  baca_(SHEET.INVOICE).forEach(function (v) {
+    if (String(v.No_PO) === String(r.No_PO) && (v.Status === STATUS_INVOICE.MENUNGGU || v.Status === STATUS_INVOICE.VALID)) throw new Error('PO ' + r.No_PO + ' sudah ada invoice supplier ' + v.No_Invoice + ' (' + v.Status + ') — PO tidak bisa dihapus.');
+  });
+  return terima;
+}
+function terapkanBatalPo_(u, r, alasan, terima) {
+  var now = new Date(), kg = 0;
+  terima.forEach(function (x) {
+    kg += angka_(x.Qty_Kg);
+    ubahBaris_(SHEET.PENERIMAAN, x._baris, { Status: STATUS_TRANSFER.DIBATALKAN, Ditinjau_Oleh: u.nama, Waktu_Tinjau: now,
+      Catatan_Tinjau: [x.Catatan_Tinjau, 'PO ' + r.No_PO + ' dihapus: ' + alasan].filter(String).join(' | ') });
+    catatLog_('REVIEW', x.ID, STATUS_TRANSFER.DIBATALKAN + ' • ikut PO ' + r.No_PO + ' dihapus');
+  });
+  var stempel = Utilities.formatDate(now, APP.zona, 'dd/MM HH:mm') + ' ' + u.nama + ': dibatalkan' + (alasan ? ' — ' + alasan : '') +
+                (terima.length ? ' (penerimaan ' + bulat_(kg, 2) + ' kg ikut dibatalkan)' : '');
+  ubahBaris_(SHEET.PO, r._baris, { Status: STATUS_PO.DIBATALKAN, Log_Edit: [r.Log_Edit, stempel].filter(String).join('\n') });
+  if (terima.length) sinkronPo_(r.ID);
+  catatLog_('PO_BATAL', r.ID, (alasan || '') + (terima.length ? ' • penerimaan ' + bulat_(kg, 2) + ' kg ikut dibatalkan' : ''));
+  return { kg: kg, penerimaan: terima.length };
+}
+/** Batalkan satu baris PO. opsi.ikutPenerimaan = true → penerimaannya ikut dibatalkan (v13.5). */
+function batalkanPo(id, alasan, ident, opsi) {
   var u = penggunaSaatIni_(ident);
   if (!bolehPo_(u)) throw new Error('Hanya Manager / Admin yang bisa membatalkan PO.');
   alasan = alasanWajib_(alasan);
@@ -4464,12 +4525,43 @@ function batalkanPo(id, alasan, ident) {
   lupakanMemo_();   // di dalam lock: baca ulang dari sheet, jangan pakai memo sebelum lock
   try {
     var r = cariEntri_(SHEET.PO, id);
-    if (angka_(r.Qty_Diterima_Kg) > 0) throw new Error('PO sudah ada penerimaan (' + angka_(r.Qty_Diterima_Kg) + ' kg) — tidak bisa dibatalkan, ubah qty-nya saja.');
-    var stempel = Utilities.formatDate(new Date(), APP.zona, 'dd/MM HH:mm') + ' ' + u.nama + ': dibatalkan' + (alasan ? ' — ' + alasan : '');
-    ubahBaris_(SHEET.PO, r._baris, { Status: STATUS_PO.DIBATALKAN, Log_Edit: [r.Log_Edit, stempel].filter(String).join('\n') });
-    catatLog_('PO_BATAL', id, alasan || '');
-    return { ok: true };
+    var terima = cekBatalPo_(u, r, opsi);
+    var h = terapkanBatalPo_(u, r, alasan, terima);
+    var dok = tutupDokumenJikaBatalSemua_('PO', r.No_PO, u, alasan);
+    return { ok: true, penerimaanDibatalkan: h.penerimaan, kg: bulat_(h.kg, 2), dokumenDibatalkan: dok };
   } finally { lock.releaseLock(); }
+}
+/** v13.5: hapus satu PO (semua baris aktif). Semua baris dicek dulu, baru dibatalkan — tidak ada yang setengah jalan. */
+function hapusPo(noPo, alasan, ident, opsi) {
+  var u = penggunaSaatIni_(ident);
+  if (!bolehPo_(u)) throw new Error('Hanya Manager / Admin yang bisa menghapus PO.');
+  alasan = alasanWajib_(alasan);
+  var lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  lupakanMemo_();
+  try {
+    var baris = baca_(SHEET.PO).filter(function (r) { return String(r.No_PO) === String(noPo) && r.Status !== STATUS_PO.DIBATALKAN; });
+    if (!baris.length) throw new Error('PO ' + noPo + ' tidak ditemukan / sudah dibatalkan.');
+    var cek = baris.map(function (r) { return cekBatalPo_(u, r, opsi); });
+    var kg = 0, n = 0;
+    baris.forEach(function (r, i) { var h = terapkanBatalPo_(u, r, alasan, cek[i]); kg += h.kg; n += h.penerimaan; });
+    var dok = tutupDokumenJikaBatalSemua_('PO', noPo, u, alasan);
+    catatLog_('PO_HAPUS', String(noPo), alasan + ' • ' + baris.length + ' baris' + (n ? ' • penerimaan ' + bulat_(kg, 2) + ' kg ikut dibatalkan' : ''));
+    return { ok: true, baris: baris.length, penerimaanDibatalkan: n, kg: bulat_(kg, 2), dokumenDibatalkan: dok };
+  } finally { lock.releaseLock(); }
+}
+
+/** v13.5: semua baris PO / SO sudah dibatalkan → dokumennya (PO; SO + invoice) ikut dibatalkan, link-nya mati. */
+function tutupDokumenJikaBatalSemua_(jenis, nomor, u, alasan) {
+  var sheet = jenis === 'PO' ? SHEET.PO : SHEET.SO, kol = jenis === 'PO' ? 'No_PO' : 'No_SO';
+  if (baca_(sheet).some(function (r) { return String(r[kol]) === String(nomor) && r.Status !== 'DIBATALKAN'; })) return 0;
+  var jenisDok = jenis === 'PO' ? { PO: 1 } : { SO: 1, INVOICE: 1 }, n = 0;
+  var stempel = Utilities.formatDate(new Date(), APP.zona, 'dd/MM HH:mm') + ' ' + u.nama + ': dibatalkan — ' + jenis + ' ' + nomor + ' dihapus' + (alasan ? ': ' + alasan : '');
+  baca_(SHEET.DOKUMEN).forEach(function (d) {
+    if (!jenisDok[d.Jenis] || String(d.Ref) !== String(nomor) || d.Status !== 'AKTIF') return;
+    ubahBaris_(SHEET.DOKUMEN, d._baris, { Status: 'DIBATALKAN', Log_Edit: [d.Log_Edit, stempel].filter(String).join('\n') }); n++;
+  });
+  return n;
 }
 
 /** Hitung ulang Qty_Diterima & Status satu baris PO dari semua penerimaan (yang dihitung) yang merujuknya. */
@@ -5124,6 +5216,15 @@ function ubahSo(id, perubahan, ident) {
     var r = cariEntri_(SHEET.SO, id);
     if (r.Status === STATUS_SO.DIBATALKAN) throw new Error('SO sudah dibatalkan.');
     var ubah = {}, log = [];
+    /* v13.5: barang boleh diganti selama belum ada pengiriman dan belum dijadwalkan di DO (contoh: Polybag Super → Super Plus) */
+    if (perubahan.kode !== undefined && String(perubahan.kode || '') && String(perubahan.kode) !== String(r.Kode_Item)) {
+      if (angka_(r.Qty_Dikirim_Kg) > 0) throw new Error('Barang tidak bisa diganti karena sudah ada pengiriman (' + angka_(r.Qty_Dikirim_Kg) + ' kg).');
+      var dj = angka_(petaDijadwalkanSo_()[id] || 0);
+      if (dj > 0) throw new Error('Barang tidak bisa diganti karena baris ini sudah dijadwalkan di DO (' + dj + ' kg) — ubah atau batalkan DO-nya dulu.');
+      var itB = petaItem_()[perubahan.kode];
+      if (!itB || String(itB.aktif).toUpperCase() === 'TIDAK') throw new Error('Barang tidak dikenal / sudah nonaktif: ' + perubahan.kode);
+      ubah.Kode_Item = itB.kode; ubah.Nama_Item = itB.nama; log.push('barang: ' + r.Nama_Item + ' → ' + itB.nama);
+    }
     if (perubahan.qty !== undefined) {
       var q = angka_(perubahan.qty);
       if (q <= 0) throw new Error('Qty harus > 0.');
@@ -5141,6 +5242,10 @@ function ubahSo(id, perubahan, ident) {
     if (perubahan.ukuran !== undefined && String(perubahan.ukuran || '').trim() !== String(r.Ukuran || '')) { ubah.Ukuran = String(perubahan.ukuran || '').trim().slice(0, 60); log.push('ukuran: ' + (r.Ukuran || '—') + ' → ' + (ubah.Ukuran || '—')); }
     if (perubahan.topDari !== undefined && topDariValid_(perubahan.topDari) !== topDariValid_(r.TOP_Dari)) { ubah.TOP_Dari = topDariValid_(perubahan.topDari); log.push('TOP dihitung dari ' + (ubah.TOP_Dari === 'DOKUMEN' ? 'tanggal SO' : 'tanggal kirim')); }
     if (!log.length) return { ok: true, berubah: false };
+    /* v13.5: harga baris yang sudah dikirim mengubah penjualan bulan itu — ditolak kalau bulannya sudah ditutup */
+    if (ubah.Harga_Per_Kg !== undefined) pengirimanSo_(id).forEach(function (x) {
+      if (bulanTertutup_(x.Tanggal)) throw new Error('Harga tidak bisa diubah: pengiriman baris ini tanggal ' + String(x.Tanggal).slice(0, 10) + ' ada di bulan yang sudah ditutup.');
+    });
     var stempel = Utilities.formatDate(new Date(), APP.zona, 'dd/MM HH:mm') + ' ' + u.nama + ': ' + log.join('; ');
     ubah.Log_Edit = [r.Log_Edit, stempel].filter(String).join('\n');
     ubahBaris_(SHEET.SO, r._baris, ubah);
@@ -5150,7 +5255,45 @@ function ubahSo(id, perubahan, ident) {
   } finally { lock.releaseLock(); }
 }
 
-function batalkanSo(id, alasan, ident) {
+/** Pengiriman KELUAR (yang dihitung) untuk satu baris SO. */
+function pengirimanSo_(idSo) {
+  return baca_(SHEET.PENGIRIMAN).filter(function (x) { return x.ID_SO === idSo && x.Jenis === JENIS_PENGIRIMAN.KELUAR && dihitung_(x); });
+}
+/* v13.5 (Max 8 Des 2026): SO yang sudah dikirim / selesai boleh dihapus. Pengirimannya ikut dibatalkan (stok kembali) —
+   hanya kalau pengguna sudah menyetujuinya (opsi.ikutPengiriman) dan punya akses Gudang (atau Admin). DO yang tidak
+   punya baris lagi ikut dibatalkan (surat jalannya mati); DO yang masih punya baris lain tetap, total & rinciannya menyesuaikan. */
+function cekBatalSo_(u, r, opsi) {
+  if (r.Status === STATUS_SO.DIBATALKAN) throw new Error('SO sudah dibatalkan.');
+  var kirim = pengirimanSo_(r.ID);
+  if (!kirim.length) return kirim;
+  var kg = kirim.reduce(function (t, x) { return t + angka_(x.Qty_Kg); }, 0);
+  if (!opsi || !opsi.ikutPengiriman) throw new Error('Sudah ada pengiriman untuk baris SO ini (' + r.No_SO + ' · ' + r.Nama_Item + ' ' + bulat_(kg, 2) + ' kg). Kalau dihapus, pengirimannya ikut dibatalkan dan stok kembali — konfirmasi dulu.');
+  if (!bolehAdmin_(u) && !bolehModul_(u, MODUL.GUDANG)) throw new Error('Pengiriman SO ini ikut dibatalkan, jadi perlu akses Gudang. Minta manager atau admin.');
+  kirim.forEach(function (x) {
+    if (bulanTertutup_(x.Tanggal)) throw new Error('Pengiriman tanggal ' + String(x.Tanggal).slice(0, 10) + ' ada di bulan yang sudah ditutup — SO ' + r.No_SO + ' tidak bisa dihapus.');
+    if (!dalamBatasEdit_(x)) throw new Error('Pengiriman tanggal ' + String(x.Tanggal).slice(0, 10) + ' sudah lewat ' + maksEditHari_() + ' hari — SO ' + r.No_SO + ' tidak bisa dihapus.');
+  });
+  return kirim;
+}
+function terapkanBatalSo_(u, r, alasan, kirim) {
+  var now = new Date(), kg = 0, kir = {};
+  kirim.forEach(function (x) {
+    kg += angka_(x.Qty_Kg);
+    ubahBaris_(SHEET.PENGIRIMAN, x._baris, { Status: STATUS_TRANSFER.DIBATALKAN, Ditinjau_Oleh: u.nama, Waktu_Tinjau: now,
+      Catatan_Tinjau: [x.Catatan_Tinjau, 'SO ' + r.No_SO + ' dihapus: ' + alasan].filter(String).join(' | ') });
+    catatLog_('REVIEW', x.ID, STATUS_TRANSFER.DIBATALKAN + ' • ikut SO ' + r.No_SO + ' dihapus');
+    if (x.ID_Kiriman) kir[x.ID_Kiriman] = 1;
+  });
+  var stempel = Utilities.formatDate(now, APP.zona, 'dd/MM HH:mm') + ' ' + u.nama + ': dibatalkan' + (alasan ? ' — ' + alasan : '') +
+                (kirim.length ? ' (pengiriman ' + bulat_(kg, 2) + ' kg ikut dibatalkan)' : '');
+  ubahBaris_(SHEET.SO, r._baris, { Status: STATUS_SO.DIBATALKAN, Log_Edit: [r.Log_Edit, stempel].filter(String).join('\n') });
+  if (kirim.length) sinkronSo_(r.ID);
+  Object.keys(kir).forEach(function (k) { rapikanKirimanSesudahBatal_(k, u, r.Nama_Item + ' ' + bulat_(kg, 2) + ' kg (' + r.No_SO + ') dibatalkan karena SO dihapus'); });
+  catatLog_('SO_BATAL', r.ID, (alasan || '') + (kirim.length ? ' • pengiriman ' + bulat_(kg, 2) + ' kg ikut dibatalkan' : ''));
+  return { kg: kg, pengiriman: kirim.length, kiriman: Object.keys(kir).length };
+}
+/** Batalkan satu baris SO. opsi.ikutPengiriman = true → pengirimannya ikut dibatalkan (v13.5). */
+function batalkanSo(id, alasan, ident, opsi) {
   var u = penggunaSaatIni_(ident);
   if (!bolehSo_(u)) throw new Error('Hanya akun dengan akses Sales order yang bisa membatalkan SO.');
   alasan = alasanWajib_(alasan);
@@ -5159,12 +5302,29 @@ function batalkanSo(id, alasan, ident) {
   lupakanMemo_();
   try {
     var r = cariEntri_(SHEET.SO, id);
-    if (r.Status === STATUS_SO.DIBATALKAN) throw new Error('SO sudah dibatalkan.');
-    if (angka_(r.Qty_Dikirim_Kg) > 0) throw new Error('Sudah ada pengiriman untuk baris SO ini — kurangi qty saja, jangan batalkan.');
-    var stempel = Utilities.formatDate(new Date(), APP.zona, 'dd/MM HH:mm') + ' ' + u.nama + ': dibatalkan' + (alasan ? ' — ' + alasan : '');
-    ubahBaris_(SHEET.SO, r._baris, { Status: STATUS_SO.DIBATALKAN, Log_Edit: [r.Log_Edit, stempel].filter(String).join('\n') });
-    catatLog_('SO_BATAL', id, alasan || '');
-    return { ok: true };
+    var kirim = cekBatalSo_(u, r, opsi);
+    var h = terapkanBatalSo_(u, r, alasan, kirim);
+    var dok = tutupDokumenJikaBatalSemua_('SO', r.No_SO, u, alasan);
+    return { ok: true, pengirimanDibatalkan: h.pengiriman, kg: bulat_(h.kg, 2), dokumenDibatalkan: dok };
+  } finally { lock.releaseLock(); }
+}
+/** v13.5: hapus satu SO (semua baris aktif). Semua baris dicek dulu, baru dibatalkan — tidak ada yang setengah jalan. */
+function hapusSo(noSo, alasan, ident, opsi) {
+  var u = penggunaSaatIni_(ident);
+  if (!bolehSo_(u)) throw new Error('Hanya akun dengan akses Sales order yang bisa menghapus SO.');
+  alasan = alasanWajib_(alasan);
+  var lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  lupakanMemo_();
+  try {
+    var baris = baca_(SHEET.SO).filter(function (r) { return String(r.No_SO) === String(noSo) && r.Status !== STATUS_SO.DIBATALKAN; });
+    if (!baris.length) throw new Error('SO ' + noSo + ' tidak ditemukan / sudah dibatalkan.');
+    var cek = baris.map(function (r) { return cekBatalSo_(u, r, opsi); });
+    var kg = 0, n = 0;
+    baris.forEach(function (r, i) { var h = terapkanBatalSo_(u, cariEntri_(SHEET.SO, r.ID), alasan, cek[i]); kg += h.kg; n += h.pengiriman; });
+    var dok = tutupDokumenJikaBatalSemua_('SO', noSo, u, alasan);
+    catatLog_('SO_HAPUS', String(noSo), alasan + ' • ' + baris.length + ' baris' + (n ? ' • pengiriman ' + bulat_(kg, 2) + ' kg ikut dibatalkan' : ''));
+    return { ok: true, baris: baris.length, pengirimanDibatalkan: n, kg: bulat_(kg, 2), dokumenDibatalkan: dok };
   } finally { lock.releaseLock(); }
 }
 
@@ -7041,6 +7201,27 @@ function tulisDetailKiriman_(id, baris, now) {
   });
 }
 
+/* v13.5: sesudah pengiriman dibatalkan karena SO dihapus — DO tanpa baris aktif → DIBATALKAN + surat jalan mati;
+   DO yang masih punya baris lain → tetap DIKIRIM, total & rinciannya mengikuti pengiriman yang masih aktif. */
+function rapikanKirimanSesudahBatal_(idKir, u, ket) {
+  var k; try { k = cariKiriman_(idKir); } catch (e) { return; }
+  if (k.Status === STATUS_KIRIMAN.DIBATALKAN) return;
+  var aktif = baca_(SHEET.PENGIRIMAN).filter(function (x) { return x.ID_Kiriman === idKir && dihitung_(x); });
+  var stempel = stempelKiriman_(u, ket);
+  if (!aktif.length) {
+    ubahBaris_(SHEET.KIRIMAN, k._baris, { Status: STATUS_KIRIMAN.DIBATALKAN, Log_Edit: [k.Log_Edit, stempel].filter(String).join('\n') });
+    baca_(SHEET.DOKUMEN).forEach(function (d) {
+      if (d.Jenis !== 'SJ' || String(d.Ref) !== idKir || d.Status !== 'AKTIF') return;
+      ubahBaris_(SHEET.DOKUMEN, d._baris, { Status: 'DIBATALKAN', Log_Edit: [d.Log_Edit, stempel].filter(String).join('\n') });
+    });
+    catatLog_('KIRIMAN_BATAL', idKir, (k.No_Surat_Jalan || '') + ' | ' + ket);
+    return;
+  }
+  var total = 0, baris = aktif.map(function (x) { total += angka_(x.Qty_Kg); return { kode: x.Kode_Item, nama: x.Nama_Item, qty: angka_(x.Qty_Kg), idSo: x.ID_SO || '' }; });
+  hapusDetailKiriman_(idKir); tulisDetailKiriman_(idKir, baris, new Date());
+  ubahBaris_(SHEET.KIRIMAN, cariKiriman_(idKir)._baris, { Total_Kg: bulat_(total, 3), Log_Edit: [k.Log_Edit, stempel].filter(String).join('\n') });
+}
+
 /** kg yang sudah dijadwalkan (draft DISIAPKAN) per baris SO — dipakai kartu SO ("dijadwalkan X kg") dan batas rencana. */
 function petaDijadwalkanSo_(kecuali) {
   var aktif = {}, ada = false, out = {};
@@ -7815,6 +7996,16 @@ var T = {
     lblJasaPerKg:'Biaya jasa chassen per kg biji yang kembali (Rp/kg)', jasaTotal:'Total biaya jasa',
     jasaTerlaluBesar:'Biaya jasa {h} per kg? Totalnya jadi {t}. Kolom ini diisi harga PER KG, bukan total. Lanjut simpan?',
     stokMinus:'stok minus',
+    /* v13.5: ubah & hapus PO / SO yang sudah selesai */
+    hapusPo:'Hapus PO', hapusSo:'Hapus SO', poDihapus:'PO dihapus', soDihapus:'SO dihapus',
+    hapusPoKet:'Semua {n} baris PO ini dibatalkan.', hapusSoKet:'Semua {n} baris SO ini dibatalkan.',
+    hapusIkutTerima:'Sudah diterima {kg} kg {item}. Penerimaannya ikut dibatalkan, stok berkurang {kg} kg.',
+    hapusIkutTerimaSemua:'Sudah diterima {kg} kg. Penerimaannya ikut dibatalkan dan stok berkurang.',
+    hapusIkutKirim:'Sudah dikirim {kg} kg {item}. Pengirimannya ikut dibatalkan, stok kembali {kg} kg.',
+    hapusIkutKirimSemua:'Sudah dikirim {kg} kg. Pengirimannya ikut dibatalkan dan stok kembali. DO yang tidak punya barang lagi ikut dibatalkan.',
+    terimaIkutBatal:'penerimaan {kg} kg ikut dibatalkan', kirimIkutBatal:'pengiriman {kg} kg ikut dibatalkan',
+    lblBarangBaris:'Barang', hintHargaIkutTerima:'Harga baru juga dipakai untuk penerimaan PO ini yang sudah masuk.',
+    hintHargaIkutJual:'Harga baru ikut mengubah penjualan dan laba bulan pengirimannya.',
     stokBerjalan:'Stok berjalan', arusStok:'Arus stok per item',
     ketukRincian:'Ketuk item untuk lihat dari mana angkanya',
     nrStokAwal:'Stok awal', nrBeli:'Beli dari supplier', nrReturSup:'Retur ke supplier',
@@ -8124,6 +8315,16 @@ var T = {
     lblJasaPerKg:'Crushing fee per kg of pellets returned (Rp/kg)', jasaTotal:'Total fee',
     jasaTerlaluBesar:'Fee of {h} per kg? The total becomes {t}. This field takes the price PER KG, not the total. Save anyway?',
     stokMinus:'negative stock',
+    /* v13.5 */
+    hapusPo:'Delete PO', hapusSo:'Delete SO', poDihapus:'PO deleted', soDihapus:'SO deleted',
+    hapusPoKet:'All {n} lines of this PO are cancelled.', hapusSoKet:'All {n} lines of this SO are cancelled.',
+    hapusIkutTerima:'Already received {kg} kg {item}. The receipt is cancelled too, stock drops by {kg} kg.',
+    hapusIkutTerimaSemua:'Already received {kg} kg. The receipts are cancelled too and stock drops.',
+    hapusIkutKirim:'Already shipped {kg} kg {item}. The shipment is cancelled too, stock returns {kg} kg.',
+    hapusIkutKirimSemua:'Already shipped {kg} kg. The shipments are cancelled too and stock returns. Delivery orders left empty are cancelled.',
+    terimaIkutBatal:'receipt of {kg} kg cancelled too', kirimIkutBatal:'shipment of {kg} kg cancelled too',
+    lblBarangBaris:'Item', hintHargaIkutTerima:'The new price also applies to receipts already recorded for this PO.',
+    hintHargaIkutJual:'The new price also changes sales and profit of the shipping month.',
     stokBerjalan:'Running stock', arusStok:'Stock flow by item',
     ketukRincian:'Tap an item to see where the number comes from',
     nrStokAwal:'Opening stock', nrBeli:'Bought from supplier', nrReturSup:'Returned to supplier',
@@ -11526,12 +11727,13 @@ function kartuPo(no, baris){
     baris.map(function(b){ return barisPoHtml(b, lihat, tutup); }).join('') +
     (b0.catatan ? '<div class="kv"><span>'+esc(t('lblCatatan'))+'</span><b>'+esc(b0.catatan)+'</b></div>' : '') +
     '<div class="btnrow" style="margin-top:10px">' + (S.ctx && S.ctx.modul && S.ctx.modul.PO && st!=='DIBATALKAN' ? '<button class="btn sec sm" onclick="bukaDok(\'PO\',\''+esc(no)+'\')">'+ikon('dokumen')+''+esc(t('dokPo'))+'</button>' : '') +
-    (lihat && dit > 0 && st!=='DIBATALKAN' ? '<button class="btn sec sm" onclick="poKeInvoice(\''+esc(no)+'\')">'+ikon('nota')+''+esc(t('invUnggah'))+'</button>' : '') + '</div>' +
+    (lihat && dit > 0 && st!=='DIBATALKAN' ? '<button class="btn sec sm" onclick="poKeInvoice(\''+esc(no)+'\')">'+ikon('nota')+''+esc(t('invUnggah'))+'</button>' : '') +
+    (S.ctx && S.ctx.bisaPo && st!=='DIBATALKAN' ? '<button class="btn ghost sm" onclick="hapusPoUI(\''+esc(no)+'\')">'+ikon('sampah')+''+esc(t('hapusPo'))+'</button>' : '') + '</div>' +
   '</div></div>';
 }
 function barisPoHtml(b, lihat, tutup){
   var pct = b.qty > 0 ? Math.min(100, b.diterima / b.qty * 100) : 0;
-  var bisaUbah = !tutup && b.status!=='SELESAI' && b.status!=='DIBATALKAN' && S.ctx && S.ctx.bisaPo;
+  var bisaUbah = b.status!=='DIBATALKAN' && S.ctx && S.ctx.bisaPo;   // v13.5: baris SELESAI juga bisa diubah / dibatalkan
   return '<div class="listrow" id="por-'+esc(b.id)+'">' +
     '<div style="display:flex;align-items:baseline;gap:9px"><b style="flex:1;font-size:14px">'+esc(b.item)+'</b>' +
       '<span style="font-size:16px;font-weight:700;font-variant-numeric:tabular-nums">'+n2(b.qty)+' kg</span>'+(b.status==='DIBATALKAN'?pillPo(b.status):'')+'</div>' +
@@ -11552,13 +11754,21 @@ function cariPoBaris(id){
   Object.keys(g).forEach(function(no){ g[no].forEach(function(b){ if (b.id === id) hasil = b; }); });
   return hasil;
 }
+/* v13.5: pilihan barang di form ubah — hanya selama baris belum diterima / dikirim. Barang yang sekarang selalu ikut. */
+function pilihanBarangUbah(mode, kode, nama){
+  var daftar = itemsFilter(mode), ada = daftar.some(function(i){ return i.kode === kode; });
+  return (ada ? '' : '<option value="'+esc(kode)+'" selected>'+esc(nama)+'</option>') +
+    daftar.map(function(i){ return '<option value="'+esc(i.kode)+'"'+(i.kode===kode?' selected':'')+'>'+esc(i.nama)+'</option>'; }).join('');
+}
 function poEditBaris(id){
   var b = cariPoBaris(id), el = $('por-'+id); if (!b || !el) return;
-  el.innerHTML = '<b style="font-size:14px">'+esc(b.item)+'</b>' +
+  el.innerHTML = (b.diterima > 0 ? '<b style="font-size:14px">'+esc(b.item)+'</b>' :
+      '<div class="field" style="margin:0"><label>'+esc(t('lblBarangBaris'))+'</label><select id="pe-kode-'+esc(id)+'">'+pilihanBarangUbah('bahan', b.kode, b.item)+'</select></div>') +
     '<div class="row" style="margin-top:8px"><input type="number" inputmode="decimal" step="any" min="0" id="pe-qty-'+esc(id)+'" value="'+esc(b.qty)+'" placeholder="'+esc(t('qty'))+'">' +
       '<div class="w90"><input value="kg" readonly style="background:#f3f4f6;text-align:center;font-weight:600"></div></div>' +
     (lihatHpp() ? '<div class="row" style="margin-top:8px"><input type="number" inputmode="decimal" step="any" min="0" id="pe-harga-'+esc(id)+'" value="'+esc(b.harga)+'" placeholder="'+esc(t('lblHargaBeli'))+'">' +
-      '<div class="w90"><input value="Rp/kg" readonly style="background:#f3f4f6;text-align:center;font-weight:600"></div></div>' : '') +
+      '<div class="w90"><input value="Rp/kg" readonly style="background:#f3f4f6;text-align:center;font-weight:600"></div></div>' +
+      (b.diterima > 0 ? '<div class="hint">'+esc(t('hintHargaIkutTerima'))+'</div>' : '') : '') +
     '<input style="margin-top:8px" id="pe-spek-'+esc(id)+'" value="'+esc(b.spesifikasi)+'" placeholder="'+esc(t('lblSpek'))+'">' +
     '<div class="row" style="margin-top:8px"><div class="field" style="flex:1"><label>'+esc(t('lblPerkiraan'))+'</label><input type="date" id="pe-datang-'+esc(id)+'" value="'+esc(b.perkiraanDatang)+'"></div>' +
       '<div class="field" style="flex:1"><label>'+esc(t('lblTop'))+'</label><input type="number" inputmode="numeric" min="0" max="365" id="pe-top-'+esc(id)+'" value="'+esc(b.topHari||0)+'"></div></div>' +
@@ -11570,16 +11780,33 @@ function poEditBaris(id){
 function simpanUbahPo(id){
   var p = { qty: $('pe-qty-'+id).value, spesifikasi: $('pe-spek-'+id).value, perkiraanDatang: $('pe-datang-'+id).value, topHari: $('pe-top-'+id).value, topDari: $('pe-topdari-'+id).value, ukuran: $('pe-uk-'+id).value };
   var h = $('pe-harga-'+id); if (h) p.harga = h.value;
+  var kd = $('pe-kode-'+id), b0 = cariPoBaris(id); if (kd && b0 && kd.value !== b0.kode) p.kode = kd.value;
   var btn = $('pe-btn-'+id); sibuk(btn, true);
   panggil('ubahPo',[id, p, S.ident]).then(function(r){
     toast(r.berubah ? t('tersimpanEdit') : t('tanpaPerubahan'), r.berubah ? 'ok' : '');
     muatKonteks(true); segPo(S.poTab);
   }).catch(function(e){ sibuk(btn,false); toast(e.message,'bad'); });
 }
+/* v13.5: baris yang sudah diterima boleh dibatalkan — penerimaannya ikut dibatalkan (disebut jelas di popup) */
 async function batalPoUI(id){
-  var alasan = await yakinHapus('PO ' + (APA[id] || id), 'alasanBatalPo'); if (alasan === null) return;
-  panggil('batalkanPo',[id, alasan, S.ident]).then(function(){
-    toast(t('poDibatalkan'), 'ok'); muatKonteks(true); segPo(S.poTab);
+  var b = cariPoBaris(id), ikut = !!(b && b.diterima > 0);
+  var ket = ikut ? t('hapusIkutTerima').replace(/\{kg\}/g, n2(b.diterima)).replace('{item}', b.item) : '';
+  var alasan = await yakinHapus('PO ' + (APA[id] || id), 'alasanBatalPo', false, ket); if (alasan === null) return;
+  panggil('batalkanPo',[id, alasan, S.ident, { ikutPenerimaan: ikut }]).then(function(r){
+    toast(t('poDibatalkan') + (r && r.penerimaanDibatalkan ? ' · ' + t('terimaIkutBatal').replace('{kg}', n2(r.kg)) : ''), 'ok'); muatKonteks(true); segPo(S.poTab);
+  }).catch(function(e){ toast(e.message,'bad'); });
+}
+/* v13.5 (Max 8 Des): hapus seluruh PO, juga yang sudah selesai */
+async function hapusPoUI(no){
+  /* semua baris PO ini dari server — tab Aktif hanya memuat baris yang masih terbuka, tab Selesai hanya yang selesai */
+  var semua; try { semua = await panggil('daftarPo', [S.ident, 'SEMUA', 3650]); } catch (e) { toast(e.message, 'bad'); return; }
+  var baris = semua.filter(function(b){ return b.noPo === no && b.status !== 'DIBATALKAN'; });
+  if (!baris.length) return;
+  var kg = baris.reduce(function(a, b){ return a + (b.diterima || 0); }, 0);
+  var ket = t('hapusPoKet').replace('{n}', baris.length) + (kg > 0 ? '\n' + t('hapusIkutTerimaSemua').replace(/\{kg\}/g, n2(kg)) : '');
+  var alasan = await yakinHapus('PO ' + no + ' · ' + baris[0].supplier, 'alasanBatalPo', true, ket); if (alasan === null) return;
+  panggil('hapusPo',[no, alasan, S.ident, { ikutPenerimaan: kg > 0 }]).then(function(r){
+    toast(t('poDihapus') + (r && r.penerimaanDibatalkan ? ' · ' + t('terimaIkutBatal').replace('{kg}', n2(r.kg)) : ''), 'ok'); muatKonteks(true); segPo(S.poTab);
   }).catch(function(e){ toast(e.message,'bad'); });
 }
 function poFormBaru(){
@@ -11943,14 +12170,15 @@ function kartuSo(no, baris){
     blokDoSo(no, baris, b0, tutup, modePilih || modePisah) +
     (S.ctx && S.ctx.bisaSo && st!=='DIBATALKAN' && !modePilih && !modePisah ? '<div class="btnrow" style="margin-top:10px;flex-wrap:wrap"><button class="btn sec sm" onclick="bukaDok(\'SO\',\''+esc(no)+'\')">'+ikon('dokumen')+''+esc(t('dokSo'))+'</button><button class="btn sec sm" onclick="bukaDok(\'INVOICE\',\''+esc(no)+'\')">'+ikon('nota')+''+esc(t('dokInvoice'))+'</button>' +
       (!tutup ? '<button class="btn sec sm" onclick="soTambahItem(\''+esc(no)+'\')">'+esc(t('soTambahItem'))+'</button>' : '') +
-      (!tutup && aktifN >= 2 ? '<button class="btn ghost sm" onclick="mulaiPisahSo(\''+esc(no)+'\')">'+teksIkon(t('soPisah'))+'</button>' : '') + '</div>' : '') +
+      (!tutup && aktifN >= 2 ? '<button class="btn ghost sm" onclick="mulaiPisahSo(\''+esc(no)+'\')">'+teksIkon(t('soPisah'))+'</button>' : '') +
+      '<button class="btn ghost sm" onclick="hapusSoUI(\''+esc(no)+'\')">'+ikon('sampah')+''+esc(t('hapusSo'))+'</button>' + '</div>' : '') +
     '<div id="soTambah-'+esc(no)+'"></div>' +
   '</div></div>';
 }
 function barisSoHtml(b, lihat, tutup){
   var pct = b.qty > 0 ? Math.min(100, b.dikirim / b.qty * 100) : 0;
   var aktif = b.status!=='SELESAI' && b.status!=='DIBATALKAN';
-  var bisaUbah = !tutup && aktif && S.ctx && S.ctx.bisaSo;
+  var bisaUbah = b.status!=='DIBATALKAN' && S.ctx && S.ctx.bisaSo;   // v13.5: baris SELESAI juga bisa diubah / dibatalkan
   var st = (S.ctx && S.ctx.stok && S.ctx.stok[b.kode]) || null;
   var kurang = st && aktif && b.sisa > st.gbj + 0.0001;
   var modePisah = !!(S.soPisah && S.soPisah.no === b.noSo), modeMana = modePisah || !!S.soPilih;
@@ -11965,7 +12193,7 @@ function barisSoHtml(b, lihat, tutup){
       (lihat ? ' · '+rp(b.harga)+'/kg = '+rp(b.nilai) : '')+'</div>' +
     (b.ukuran ? '<div class="spek">'+ikon('penggaris','tx')+' '+esc(t('ukuranS'))+' '+esc(b.ukuran)+'</div>' : '') +
     (b.logEdit ? '<div style="font-size:11px;color:var(--muted);white-space:pre-line;margin-top:3px"><i>'+esc(b.logEdit)+'</i></div>' : '') +
-    (aktif && !tutup && !modeMana && bisaUbah ? '<div class="btnrow" style="margin-top:7px;justify-content:flex-end">' +
+    (!modeMana && bisaUbah ? '<div class="btnrow" style="margin-top:7px;justify-content:flex-end">' +
         apa(b.id, (b.noSo || '') + ' · ' + b.item + ' ' + n2(b.qty) + ' kg') +
         '<button class="btn ghost xs" onclick="batalSoUI(\''+esc(b.id)+'\')">'+ikon('silang')+''+esc(t('batalSo'))+'</button>' +
         '<button class="btn sec xs" onclick="soEditBaris(\''+esc(b.id)+'\')">'+ikon('pensil')+''+esc(t('ubahSo'))+'</button></div>' : '') +
@@ -11978,12 +12206,15 @@ function cariSoBaris(id){
 }
 function soEditBaris(id){
   var b = cariSoBaris(id), el = $('sor-'+id); if (!b || !el) return;
-  el.innerHTML = '<b style="font-size:14px">'+esc(b.item)+'</b>' +
+  var bisaGanti = !(b.dikirim > 0) && !(b.dijadwalkan > 0);   // v13.5: barang bisa diganti selama belum dikirim / dijadwalkan di DO
+  el.innerHTML = (bisaGanti ? '<div class="field" style="margin:0"><label>'+esc(t('lblBarangBaris'))+'</label><select id="se-kode-'+esc(id)+'">'+pilihanBarangUbah('jadi', b.kode, b.item)+'</select></div>' :
+      '<b style="font-size:14px">'+esc(b.item)+'</b>') +
     '<div class="field" style="margin-top:8px"><label>'+esc(t('lblUkuranBaris'))+'</label><input id="se-uk-'+esc(id)+'" value="'+esc(b.ukuran||'')+'"></div>' +
     '<div class="row" style="margin-top:8px"><input type="number" inputmode="decimal" step="any" min="0" id="se-qty-'+esc(id)+'" value="'+esc(b.qty)+'" placeholder="'+esc(t('qty'))+'">' +
       '<div class="w90"><input value="kg" readonly style="background:#f3f4f6;text-align:center;font-weight:600"></div></div>' +
     (lihatHpp() ? '<div class="row" style="margin-top:8px"><input type="number" inputmode="decimal" step="any" min="0" id="se-harga-'+esc(id)+'" value="'+esc(b.harga)+'" placeholder="'+esc(t('lblHargaJual'))+'">' +
-      '<div class="w90"><input value="Rp/kg" readonly style="background:#f3f4f6;text-align:center;font-weight:600"></div></div>' : '') +
+      '<div class="w90"><input value="Rp/kg" readonly style="background:#f3f4f6;text-align:center;font-weight:600"></div></div>' +
+      (b.dikirim > 0 ? '<div class="hint">'+esc(t('hintHargaIkutJual'))+'</div>' : '') : '') +
     '<div class="row" style="margin-top:8px"><div class="field" style="flex:1"><label>'+esc(t('lblTanggalKirim'))+'</label><input type="date" id="se-kirim-'+esc(id)+'" value="'+esc(b.tanggalKirim)+'"></div>' +
       '<div class="field" style="flex:1"><label>'+esc(t('lblTop'))+'</label><input type="number" inputmode="numeric" min="0" max="365" id="se-top-'+esc(id)+'" value="'+esc(b.topHari||0)+'"></div></div>' +
     '<div class="field"><label>'+esc(t('topDari'))+'</label><select id="se-topdari-'+esc(id)+'"><option value="KIRIM"'+(b.topDari!=='DOKUMEN'?' selected':'')+'>'+esc(t('topDariKirimSo'))+'</option><option value="DOKUMEN"'+(b.topDari==='DOKUMEN'?' selected':'')+'>'+esc(t('topDariDokSo'))+'</option></select></div>' +
@@ -11994,16 +12225,33 @@ function soEditBaris(id){
 function simpanUbahSo(id){
   var p = { qty: $('se-qty-'+id).value, tanggalKirim: $('se-kirim-'+id).value, catatan: $('se-cat-'+id).value, topHari: $('se-top-'+id).value, topDari: $('se-topdari-'+id).value, ukuran: $('se-uk-'+id).value };
   var h = $('se-harga-'+id); if (h) p.harga = h.value;
+  var kd = $('se-kode-'+id), b0 = cariSoBaris(id); if (kd && b0 && kd.value !== b0.kode) p.kode = kd.value;
   var btn = $('se-btn-'+id); sibuk(btn, true);
   panggil('ubahSo',[id, p, S.ident]).then(function(r){
     toast(r.berubah ? t('tersimpanEdit') : t('tanpaPerubahan'), r.berubah ? 'ok' : '');
     muatKonteks(true); segSo(S.soTab);
   }).catch(function(e){ sibuk(btn,false); toast(e.message,'bad'); });
 }
+/* v13.5: baris yang sudah dikirim boleh dibatalkan — pengirimannya ikut dibatalkan (disebut jelas di popup) */
 async function batalSoUI(id){
-  var alasan = await yakinHapus('SO ' + (APA[id] || id), 'alasanBatalSo'); if (alasan === null) return;
-  panggil('batalkanSo',[id, alasan, S.ident]).then(function(){
-    toast(t('soDibatalkan'), 'ok'); muatKonteks(true); segSo(S.soTab);
+  var b = cariSoBaris(id), ikut = !!(b && b.dikirim > 0);
+  var ket = ikut ? t('hapusIkutKirim').replace(/\{kg\}/g, n2(b.dikirim)).replace('{item}', b.item) : '';
+  var alasan = await yakinHapus('SO ' + (APA[id] || id), 'alasanBatalSo', false, ket); if (alasan === null) return;
+  panggil('batalkanSo',[id, alasan, S.ident, { ikutPengiriman: ikut }]).then(function(r){
+    toast(t('soDibatalkan') + (r && r.pengirimanDibatalkan ? ' · ' + t('kirimIkutBatal').replace('{kg}', n2(r.kg)) : ''), 'ok'); muatKonteks(true); segSo(S.soTab);
+  }).catch(function(e){ toast(e.message,'bad'); });
+}
+/* v13.5 (Max 8 Des): hapus seluruh SO, juga yang sudah selesai */
+async function hapusSoUI(no){
+  /* semua baris SO ini dari server — tab Aktif hanya memuat baris yang masih terbuka, tab Selesai hanya yang selesai */
+  var semua; try { semua = await panggil('daftarSo', [S.ident, 'SEMUA', 3650]); } catch (e) { toast(e.message, 'bad'); return; }
+  var baris = semua.filter(function(b){ return b.noSo === no && b.status !== 'DIBATALKAN'; });
+  if (!baris.length) return;
+  var kg = baris.reduce(function(a, b){ return a + (b.dikirim || 0); }, 0);
+  var ket = t('hapusSoKet').replace('{n}', baris.length) + (kg > 0 ? '\n' + t('hapusIkutKirimSemua').replace(/\{kg\}/g, n2(kg)) : '');
+  var alasan = await yakinHapus('SO ' + no + ' · ' + baris[0].customer, 'alasanBatalSo', true, ket); if (alasan === null) return;
+  panggil('hapusSo',[no, alasan, S.ident, { ikutPengiriman: kg > 0 }]).then(function(r){
+    toast(t('soDihapus') + (r && r.pengirimanDibatalkan ? ' · ' + t('kirimIkutBatal').replace('{kg}', n2(r.kg)) : ''), 'ok'); muatKonteks(true); segSo(S.soTab);
   }).catch(function(e){ toast(e.message,'bad'); });
 }
 function soFormBaru(){

@@ -749,6 +749,75 @@ ok('setelah reload: sesi tetap & stok dari SQLite', await p.evaluate(() => S.ctx
   ok('v13.4: batalkan lagi laporan shift uji (stok pigmen kembali)', (await rpc('batalkanLaporanShift', [shM.r.id, 'uji e2e stok minus'])).ok && (await p.evaluate(() => panggil('laporanStok', [S.ident]).then(r => (r.daftar.find(x => x.kode === 'RM-PG-KW') || { gbj: 0 }).gbj))) === stokPg);
 }
 
+/* ---- v13.5 (Max 8 Des): PO / SO yang sudah selesai bisa diubah dan dihapus; barang baris yang belum jalan bisa diganti ---- */
+{
+  const SUPX = 'Supplier Biji Plastik (ganti nama)', CUSX = 'Customer Polybag 1 (ganti nama)';
+  const nFn = (fn) => api.filter(a => a.fn === fn).length;
+  const stokNow = (k) => p.evaluate((k) => panggil('laporanStok', [S.ident]).then(r => { const x = r.daftar.find(i => i.kode === k); return x ? x.gbj : 0; }), k);
+  const dlgYa = async () => { await p.waitForSelector('#dlgWrap:not(.hide)'); await W(120); const t1 = await T('#dlgPesan'); await p.click('#dlgOk'); return t1; };
+  const dlgAlasan = async (teks) => { await p.waitForSelector('#dlgInput:not(.hide)'); await p.fill('#dlgInput', teks); await p.click('#dlgOk'); };
+  ok('v13.5: login Yansen (PO + SO + Gudang)', /Yansen/.test(await login('Yansen', '2211')));
+  const po = (await rpc('simpanPo', [{ supplier: SUPX, tanggal: hariIni, topHari: 0, baris: [{ kode: 'RM-BP-KW', qty: 200, harga: 12000 }] }])).r;
+  const rcv = await p.evaluate(([sup, idPo]) => panggil('simpanPenerimaan', [{ jenis: 'MASUK', supplier: sup, noSuratJalan: 'SJ/E2E/135', baris: [{ kode: 'RM-BP-KW', qty: 200, idPo: idPo }], ident: S.ident }]), [SUPX, po.ids[0]]);
+  ok('v13.5: PO 200 kg diterima penuh (SELESAI)', !!rcv && rcv.ok && (await p.evaluate((id) => panggil('daftarPo', [S.ident, 'SEMUA', 30]).then(r => r.find(x => x.id === id).status), po.ids[0])) === 'SELESAI');
+  await p.evaluate(() => tampil('po')); await W(700); await p.evaluate(() => segPo('selesai')); await p.waitForSelector('[id="po-' + po.noPo + '"]'); await W(400);
+  const kartuPoSel = '[id="po-' + po.noPo + '"]';
+  ok('v13.5: kartu PO selesai sekarang punya Ubah + Batalkan per baris dan tombol Hapus PO', !!(await p.$(kartuPoSel + ' button[onclick^="poEditBaris"]')) && !!(await p.$(kartuPoSel + ' button[onclick^="batalPoUI"]')) && /Hapus PO/.test(await T(kartuPoSel + ' button[onclick^="hapusPoUI"]')));
+  await p.click(kartuPoSel + ' button[onclick^="poEditBaris"]'); await W(300);
+  ok('v13.5: form ubah baris yang sudah diterima: tanpa pilihan barang, ada catatan harga ikut penerimaan', !(await p.$('[id="pe-kode-' + po.ids[0] + '"]')) && /penerimaan PO ini yang sudah masuk/.test(await T('[id="por-' + po.ids[0] + '"]')));
+  await p.fill('[id="pe-harga-' + po.ids[0] + '"]', '12500'); const nT0 = toasts.length;
+  await p.click('[id="pe-btn-' + po.ids[0] + '"]'); await W(1800);
+  ok('v13.5: harga PO selesai diubah 12.500 → tersimpan, toast', toasts.slice(nT0).some(t => /tersimpan/i.test(t)) && (await p.evaluate((id) => panggil('daftarPo', [S.ident, 'SEMUA', 30]).then(r => r.find(x => x.id === id).harga), po.ids[0])) === 12500, toasts.slice(nT0));
+  await p.screenshot({ path: OUT + '/v135-po-selesai.png', fullPage: true });
+  /* Hapus PO selesai: popup menyebut penerimaan ikut batal → alasan → PO DIBATALKAN, stok turun 200 */
+  const kw0 = await stokNow('RM-BP-KW');
+  await p.evaluate(() => { window.__dlgManual = true; });
+  await p.click(kartuPoSel + ' button[onclick^="hapusPoUI"]');
+  const pesanPo = await dlgYa();
+  ok('v13.5: Hapus PO → "Yakin mau hapus PO …?" + penerimaan 200 kg ikut dibatalkan', /^Yakin mau hapus PO /.test(pesanPo) && /Sudah diterima 200 kg/.test(pesanPo) && /Penerimaannya ikut dibatalkan/.test(pesanPo), pesanPo);
+  const nH0 = toasts.length; await dlgAlasan('PO dobel (e2e)'); await W(2200);
+  await p.evaluate(() => { window.__dlgManual = false; });
+  ok('v13.5: PO dihapus: toast, baris DIBATALKAN, stok KW −200', toasts.slice(nH0).some(t => /PO dihapus/.test(t) && /200 kg ikut dibatalkan/.test(t)) && (await p.evaluate((id) => panggil('daftarPo', [S.ident, 'SEMUA', 30]).then(r => r.find(x => x.id === id).status), po.ids[0])) === 'DIBATALKAN' && Math.abs((await stokNow('RM-BP-KW')) - (kw0 - 200)) < 0.01, [toasts.slice(nH0), kw0]);
+  /* SO: baris belum dikirim → ganti barang; SO dengan kiriman → Hapus SO */
+  const so = (await rpc('simpanSo', [{ customer: CUSX, tanggalKirim: hariIni, topHari: 0, baris: [{ kode: 'FG-PB-KW', qty: 40, harga: 20000 }, { kode: 'FG-PB-SUP', qty: 25, harga: 22000 }] }])).r;
+  const kr = (await rpc('kirimLangsung', [{ jenis: 'CUSTOMER', tujuan: CUSX, tanggalKirim: hariIni, baris: [{ kode: 'FG-PB-KW', qty: 40, idSo: so.ids[0] }] }])).r;
+  ok('v13.5: SO 2 baris, baris 1 dikirim penuh lewat Kirim langsung', !!kr && kr.ok && !!so);
+  await p.evaluate(() => tampil('so')); await W(700); await p.evaluate(() => segSo('aktif')); await p.waitForSelector('[id="so-' + so.noSo + '"]'); await W(400);
+  const kartuSoSel = '[id="so-' + so.noSo + '"]';
+  ok('v13.5: tab Aktif: kartu SO (baris yang masih terbuka) punya Hapus SO', /Hapus SO/.test(await T(kartuSoSel + ' button[onclick^="hapusSoUI"]')) && !(await p.$('[id="sor-' + so.ids[0] + '"]')));
+  await p.evaluate(() => segSo('selesai')); await p.waitForSelector('[id="sor-' + so.ids[0] + '"]'); await W(300);
+  ok('v13.5: tab Selesai: baris SO yang sudah SELESAI punya Ubah + Batalkan', !!(await p.$('[id="sor-' + so.ids[0] + '"] button[onclick^="soEditBaris"]')) && !!(await p.$('[id="sor-' + so.ids[0] + '"] button[onclick^="batalSoUI"]')));
+  await p.evaluate(() => segSo('aktif')); await p.waitForSelector(kartuSoSel); await W(300);
+  await p.click('[id="sor-' + so.ids[1] + '"] button[onclick^="soEditBaris"]'); await W(300);
+  ok('v13.5: form ubah baris belum dikirim punya pilihan barang (Polybag Super terpilih)', (await p.$eval('[id="se-kode-' + so.ids[1] + '"]', e => e.options[e.selectedIndex].textContent)) === 'Polybag Super');
+  await p.selectOption('[id="se-kode-' + so.ids[1] + '"]', 'FG-PB-SPL'); await p.click('[id="se-btn-' + so.ids[1] + '"]'); await W(1800);
+  const sesudahGanti = await p.evaluate((id) => panggil('daftarSo', [S.ident, 'SEMUA', 30]).then(r => r.find(x => x.id === id)), so.ids[1]);
+  ok('v13.5: barang diganti Polybag Super → Polybag Super Plus, tercatat di riwayat ubah', sesudahGanti.kode === 'FG-PB-SPL' && /barang: Polybag Super → Polybag Super Plus/.test(sesudahGanti.logEdit), [sesudahGanti.kode, sesudahGanti.logEdit]);
+  await p.waitForSelector(kartuSoSel + ' button[onclick^="hapusSoUI"]'); await W(300);
+  const fg0 = await stokNow('FG-PB-KW');
+  await p.evaluate(() => { window.__dlgManual = true; });
+  await p.click(kartuSoSel + ' button[onclick^="hapusSoUI"]');
+  const pesanSo = await dlgYa();
+  ok('v13.5: Hapus SO → popup menyebut 2 baris dan pengiriman 40 kg ikut dibatalkan', /^Yakin mau hapus SO /.test(pesanSo) && /Semua 2 baris SO ini dibatalkan/.test(pesanSo) && /Sudah dikirim 40 kg/.test(pesanSo), pesanSo);
+  await p.screenshot({ path: OUT + '/v135-hapus-so.png' });
+  const nS0 = toasts.length; await dlgAlasan('SO dobel (e2e)'); await W(2200);
+  await p.evaluate(() => { window.__dlgManual = false; });
+  const soSesudah = await p.evaluate((no) => panggil('daftarSo', [S.ident, 'SEMUA', 30]).then(r => r.filter(x => x.noSo === no).map(x => x.status)), so.noSo);
+  const doSesudah = await p.evaluate((id) => panggil('ambilKiriman', [id, S.ident]).then(k => k.status).catch(e => e.message), kr.id);
+  ok('v13.5: SO dihapus: semua baris DIBATALKAN, DO-nya ikut DIBATALKAN, stok polybag KW kembali 40', toasts.slice(nS0).some(t => /SO dihapus/.test(t)) && soSesudah.every(s => s === 'DIBATALKAN') && doSesudah === 'DIBATALKAN' && Math.abs((await stokNow('FG-PB-KW')) - (fg0 + 40)) < 0.01, [toasts.slice(nS0), soSesudah, doSesudah, fg0]);
+  ok('v13.5: layar PO & SO tidak melebar di HP', await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1));
+  /* Deny (SO saja): hapus SO yang sudah dikirim ditolak server */
+  ok('v13.5: login Deny (SO saja)', /Deny/.test(await login('Deny', '3322')));
+  const so2 = (await rpc('simpanSo', [{ customer: CUSX, tanggalKirim: hariIni, topHari: 0, baris: [{ kode: 'FG-PB-KW', qty: 10, harga: 20000 }] }])).r;
+  await login('Yansen', '2211');
+  await rpc('kirimLangsung', [{ jenis: 'CUSTOMER', tujuan: CUSX, tanggalKirim: hariIni, baris: [{ kode: 'FG-PB-KW', qty: 10, idSo: so2.ids[0] }] }]);
+  await login('Deny', '3322');
+  const hd = await p.evaluate((no) => panggil('hapusSo', [no, 'coba Deny', S.ident, { ikutPengiriman: true }]).then(r => ({ ok: true, r }), e => ({ ok: false, e: e.message })), so2.noSo);   /* ident bukan argumen terakhir */
+  ok('v13.5: Deny tidak bisa menghapus SO yang sudah dikirim (perlu akses Gudang)', !hd.ok && /akses Gudang/.test(hd.e), hd);
+  await login('Yansen', '2211');
+  ok('v13.5: Yansen menghapus SO itu (bersih-bersih uji)', await p.evaluate((no) => panggil('hapusSo', [no, 'bersih uji e2e', S.ident, { ikutPengiriman: true }]).then(r => r.ok, () => false), so2.noSo));
+}
+
 ok('v12.10: tidak ada dialog bawaan browser (prompt / confirm) sepanjang uji', nativeDialog === 0, nativeDialog);
 console.log('\nAPI:', api.length, 'panggilan; rata-rata', Math.round(api.reduce((s, a) => s + a.ms, 0) / api.length), 'ms; terlama', Math.max(...api.map(a => a.ms)), 'ms (' + api.slice().sort((a, b) => b.ms - a.ms)[0].fn + '); non-200:', api.filter(a => a.status !== 200).length);
 const errAsli = errs.filter(e => !/404|ERR_TUNNEL|fonts/.test(e)); console.log('ERRORS (di luar font/ikon):', errAsli.length ? errAsli : 'tidak ada');

@@ -65,6 +65,27 @@ function tulisDetailKiriman_(id, baris, now) {
   });
 }
 
+/* v13.5: sesudah pengiriman dibatalkan karena SO dihapus — DO tanpa baris aktif → DIBATALKAN + surat jalan mati;
+   DO yang masih punya baris lain → tetap DIKIRIM, total & rinciannya mengikuti pengiriman yang masih aktif. */
+function rapikanKirimanSesudahBatal_(idKir, u, ket) {
+  var k; try { k = cariKiriman_(idKir); } catch (e) { return; }
+  if (k.Status === STATUS_KIRIMAN.DIBATALKAN) return;
+  var aktif = baca_(SHEET.PENGIRIMAN).filter(function (x) { return x.ID_Kiriman === idKir && dihitung_(x); });
+  var stempel = stempelKiriman_(u, ket);
+  if (!aktif.length) {
+    ubahBaris_(SHEET.KIRIMAN, k._baris, { Status: STATUS_KIRIMAN.DIBATALKAN, Log_Edit: [k.Log_Edit, stempel].filter(String).join('\n') });
+    baca_(SHEET.DOKUMEN).forEach(function (d) {
+      if (d.Jenis !== 'SJ' || String(d.Ref) !== idKir || d.Status !== 'AKTIF') return;
+      ubahBaris_(SHEET.DOKUMEN, d._baris, { Status: 'DIBATALKAN', Log_Edit: [d.Log_Edit, stempel].filter(String).join('\n') });
+    });
+    catatLog_('KIRIMAN_BATAL', idKir, (k.No_Surat_Jalan || '') + ' | ' + ket);
+    return;
+  }
+  var total = 0, baris = aktif.map(function (x) { total += angka_(x.Qty_Kg); return { kode: x.Kode_Item, nama: x.Nama_Item, qty: angka_(x.Qty_Kg), idSo: x.ID_SO || '' }; });
+  hapusDetailKiriman_(idKir); tulisDetailKiriman_(idKir, baris, new Date());
+  ubahBaris_(SHEET.KIRIMAN, cariKiriman_(idKir)._baris, { Total_Kg: bulat_(total, 3), Log_Edit: [k.Log_Edit, stempel].filter(String).join('\n') });
+}
+
 /** kg yang sudah dijadwalkan (draft DISIAPKAN) per baris SO — dipakai kartu SO ("dijadwalkan X kg") dan batas rencana. */
 function petaDijadwalkanSo_(kecuali) {
   var aktif = {}, ada = false, out = {};
