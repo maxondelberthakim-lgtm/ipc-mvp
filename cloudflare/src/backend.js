@@ -4,7 +4,7 @@ export function pasangBackend(G) {
   var SpreadsheetApp = G.SpreadsheetApp, LockService = G.LockService, Utilities = G.Utilities, Session = G.Session, DriveApp = G.DriveApp, PropertiesService = G.PropertiesService, CacheService = G.CacheService, ScriptApp = G.ScriptApp, HtmlService = G.HtmlService, ContentService = G.ContentService, DocumentApp = G.DocumentApp, Logger = G.Logger, Sheets = G.Sheets;
   var console = G.console;
   /* doPost() memakai globalThis[fn]; di sini "globalThis" = peta fungsi backend (bukan global Worker) */
-  var globalThis = { setupSistem: setupSistem, seedJika: seedJika, seedUlangMaster: seedUlangMaster, resetUntukGoLive: resetUntukGoLive, hapusTransaksiSebelum: hapusTransaksiSebelum, gabungItem: gabungItem, ambilAtauBuatFolder_: ambilAtauBuatFolder_, doGet: doGet, include: include, doPost: doPost, jsonOut_: jsonOut_, ss_: ss_, sheet_: sheet_, lupakanMemo_: lupakanMemo_, salinBaris_: salinBaris_, baca_: baca_, offsetZonaMs_: offsetZonaMs_, serialKeDate_: serialKeDate_, bacaSemuaBatch_: bacaSemuaBatch_, bacaSheet_: bacaSheet_, tambah_: tambah_, ubahBaris_: ubahBaris_, getSetting_: getSetting_, setSetting_: setSetting_, catatLog_: catatLog_, emailAktif_: emailAktif_, tglStr_: tglStr_, tglBaris_: tglBaris_, tglValid_: tglValid_, buatId_: buatId_, angka_: angka_, bulat_: bulat_, jam_: jam_, penggunaSaatIni_: penggunaSaatIni_, aksesPengguna_: aksesPengguna_, bolehModul_: bolehModul_, wajibModul_: wajibModul_, aksesTeks_: aksesTeks_, bolehReview_: bolehReview_, bolehAdmin_: bolehAdmin_, bolehLihatHpp_: bolehLihatHpp_, dihitung_: dihitung_, biayaProsesPerKg_: biayaProsesPerKg_, mataUang_: mataUang_, petaItem_: petaItem_, tambahMaster: tambahMaster, getKonteks: getKonteks, simpanPenerimaan: simpanPenerimaan, simpanPengiriman: simpanPengiriman, antrianReview: antrianReview, tinjauTransfer: tinjauTransfer, tinjauMassal: tinjauMassal, hitungStokSemua_: hitungStokSemua_, tanggalOpname_: tanggalOpname_, laporanStok: laporanStok, riwayatPenerimaan: riwayatPenerimaan, laporanPenjualan: laporanPenjualan, penandaPencatat_: penandaPencatat_, maksEditHari_: maksEditHari_, umurHari_: umurHari_, dalamBatasEdit_: dalamBatasEdit_, alasanKunci_: alasanKunci_, bolehEditEntri_: bolehEditEntri_, alasanWajib_: alasanWajib_, modulSheet_: modulSheet_, bolehFoto_: bolehFoto_, sheetFoto_: sheetFoto_, tambahFoto: tambahFoto, sheetDariId_: sheetDariId_, ringkasEntri_: ringkasEntri_, kelompokWaktu_: kelompokWaktu_, riwayatInput: riwayatInput, ambilEntri: ambilEntri, susunEdit_: susunEdit_, cariEntri_: cariEntri_, terapkanEdit_: terapkanEdit_, simpanEditEntri: simpanEditEntri, pesanKunci_: pesanKunci_, batalkanEntriSendiri: batalkanEntriSendiri, ajukanPermintaan_: ajukanPermintaan_, permintaanTertunda_: permintaanTertunda_, daftarPermintaan: daftarPermintaan, tinjauPermintaan: tinjauPermintaan, daftarPengguna: daftarPengguna, simpanPengguna: simpanPengguna, aktivitasStaf: aktivitasStaf, daftarSku: daftarSku, skuDipakai_: skuDipakai_, simpanSku: simpanSku, hapusSku: hapusSku, siapkanOpname: siapkanOpname, simpanOpname: simpanOpname, riwayatOpname: riwayatOpname, kalender: kalender, dataUrlKeBlob_: dataUrlKeBlob_, unggahFoto_: unggahFoto_, hapusFotoFile_: hapusFotoFile_, unggahFoto: unggahFoto, ocrSuratJalan: ocrSuratJalan, parseSuratJalan_: parseSuratJalan_, normalisasiAngka_: normalisasiAngka_, potongSekitar_: potongSekitar_, tesParserSuratJalan: tesParserSuratJalan, migrasiSkema: migrasiSkema, migrasiV9_: migrasiV9_, skuDihapusAdmin_: skuDihapusAdmin_, migrasiV10_: migrasiV10_, migrasiV11_: migrasiV11_, migrasiV11_1_: migrasiV11_1_, migrasiV12_0_1_: migrasiV12_0_1_, migrasiV12_3_: migrasiV12_3_, migrasiV10_1_: migrasiV10_1_, pastikanSkema_: pastikanSkema_, metodeHpp_: metodeHpp_, wajibPo_: wajibPo_, kunciWaktu_: kunciWaktu_, bolehPo_: bolehPo_, bolehSo_: bolehSo_, nomorPoBaru_: nomorPoBaru_, simpanPo: simpanPo, ubahPo: ubahPo, penerimaanPo_: penerimaanPo_, cekBatalPo_: cekBatalPo_, terapkanBatalPo_: terapkanBatalPo_, batalkanPo: batalkanPo, hapusPo: hapusPo, tutupDokumenJikaBatalSemua_: tutupDokumenJikaBatalSemua_, sinkronPo_: sinkronPo_, sinkronJatuhTempoPo_: sinkronJatuhTempoPo_, ringkasPo_: ringkasPo_, topValid_: topValid_, jatuhTempo_: jatuhTempo_, daftarPo: daftarPo, poTerbuka: poTerbuka, returTersedia: returTersedia, hitungReturSisa_: hitungReturSisa_, ringkasanPo: ringkasanPo, statusPoGabungan_: statusPoGabungan_, ringkasInvoice_: ringkasInvoice_, simpanInvoice: simpanInvoice, validasiInvoice: validasiInvoice, daftarInvoice: daftarInvoice, hitungRata_: hitungRata_, hargaRataItem_: hargaRataItem_, laporanNilaiStok: laporanNilaiStok, hitungUlangHpp: hitungUlangHpp, hitungUlangHpp_: hitungUlangHpp_, simpanKerusakan: simpanKerusakan, ringkasKerusakan_: ringkasKerusakan_, daftarKerusakan: daftarKerusakan, tinjauKerusakan: tinjauKerusakan, leadTimeHari_: leadTimeHari_, prediksiBeli: prediksiBeli, diagnosa: diagnosa, nomorSoBaru_: nomorSoBaru_, simpanSo: simpanSo, ubahSo: ubahSo, pengirimanSo_: pengirimanSo_, cekBatalSo_: cekBatalSo_, terapkanBatalSo_: terapkanBatalSo_, batalkanSo: batalkanSo, hapusSo: hapusSo, sinkronSo_: sinkronSo_, topDariValid_: topDariValid_, ukuranBaris_: ukuranBaris_, kirimPertamaSo_: kirimPertamaSo_, sinkronJatuhTempoSo_: sinkronJatuhTempoSo_, ringkasSo_: ringkasSo_, daftarSo: daftarSo, soTerbuka: soTerbuka, soKirimHariIni_: soKirimHariIni_, gantiDokumenSo_: gantiDokumenSo_, gabungSo: gabungSo, tambahBarisSo: tambahBarisSo, pisahSo: pisahSo, soDipesan_: soDipesan_, csvBaris_: csvBaris_, csv_: csv_, dalamBulan_: dalamBulan_, akhirBulan_: akhirBulan_, eksporBulanan: eksporBulanan, folderBackup_: folderBackup_, backupHarian: backupHarian, pasangBackupHarian: pasangBackupHarian, statusBackup: statusBackup, standarChassen_: standarChassen_, hitungSusutChassen_: hitungSusutChassen_, cariDaur_: cariDaur_, detailDaur_: detailDaur_, mulaiDaurUlang: mulaiDaurUlang, selesaikanDaurUlang: selesaikanDaurUlang, ringkasDaur_: ringkasDaur_, daftarDaurUlang: daftarDaurUlang, ambilDaurUlang: ambilDaurUlang, ubahDaurUlang: ubahDaurUlang, batalkanDaurUlang: batalkanDaurUlang, laporanDaurUlang: laporanDaurUlang, bsUmum_: bsUmum_, petaKualitas_: petaKualitas_, daftarOperator_: daftarOperator_, konfigurasiShift: konfigurasiShift, bolehShift_: bolehShift_, bolehOpnameProd_: bolehOpnameProd_, simpanLaporanShift: simpanLaporanShift, kolomShift_: kolomShift_, operatorStr_: operatorStr_, susunShift_: susunShift_, tulisDetailShift_: tulisDetailShift_, pecahOperator_: pecahOperator_, ringkasShift_: ringkasShift_, daftarLaporanShift: daftarLaporanShift, ambilLaporanShift: ambilLaporanShift, ubahLaporanShift: ubahLaporanShift, batalkanLaporanShift: batalkanLaporanShift, shiftAktif_: shiftAktif_, laporanProduksi: laporanProduksi, simpanOpnameProduksi: simpanOpnameProduksi, ringkasOpnameProd_: ringkasOpnameProd_, daftarOpnameProduksi: daftarOpnameProduksi, keluarGudangKeProduksi_: keluarGudangKeProduksi_, posisiStokTanggal_: posisiStokTanggal_, rekonsiliasiProduksi: rekonsiliasiProduksi, bulanStr_: bulanStr_, petaTutup_: petaTutup_, bulanTertutup_: bulanTertutup_, bulanTerakhirTertutup_: bulanTerakhirTertutup_, bulanSebelum_: bulanSebelum_, bulanValid_: bulanValid_, laporanBulanan_: laporanBulanan_, ringkasTutup_: ringkasTutup_, laporanBulanan: laporanBulanan, tutupBulan: tutupBulan, bukaBulan: bukaBulan, daftarTutupBulan: daftarTutupBulan, kgPerBal_: kgPerBal_, infoPerusahaan_: infoPerusahaan_, bolehDokumen_: bolehDokumen_, bolehSj_: bolehSj_, pengaturanDokumen: pengaturanDokumen, simpanPengaturanDokumen: simpanPengaturanDokumen, nomorWa_: nomorWa_, daftarKontakWa: daftarKontakWa, simpanKontakWa: simpanKontakWa, hapusKontakWa: hapusKontakWa, tokenDokumen_: tokenDokumen_, nomorInvoiceBaru_: nomorInvoiceBaru_, nomorSjBaru_: nomorSjBaru_, barisDokumen_: barisDokumen_, buatDokumen: buatDokumen, daftarDokumen: daftarDokumen, batalkanDokumen: batalkanDokumen, ambilDokumenPublik_: ambilDokumenPublik_, batasHari_: batasHari_, bolehKirim_: bolehKirim_, bolehSiapkan_: bolehSiapkan_, bolehLihatKiriman_: bolehLihatKiriman_, wajibKirim_: wajibKirim_, wajibSiapkan_: wajibSiapkan_, wajibLihatKiriman_: wajibLihatKiriman_, stempelKiriman_: stempelKiriman_, tglRencana_: tglRencana_, cariKiriman_: cariKiriman_, detailKiriman_: detailKiriman_, hapusDetailKiriman_: hapusDetailKiriman_, tulisDetailKiriman_: tulisDetailKiriman_, rapikanKirimanSesudahBatal_: rapikanKirimanSesudahBatal_, petaDijadwalkanSo_: petaDijadwalkanSo_, kirimanPerSo_: kirimanPerSo_, periksaBarisKiriman_: periksaBarisKiriman_, samaBaris_: samaBaris_, siapkanKiriman: siapkanKiriman, ubahKiriman: ubahKiriman, batalkanKiriman: batalkanKiriman, kirimKiriman: kirimKiriman, kirimLangsung: kirimLangsung, fotoSj: fotoSj, dokSjAktif_: dokSjAktif_, bolehFotoSj_: bolehFotoSj_, ringkasKiriman_: ringkasKiriman_, kirimanLama_: kirimanLama_, daftarKiriman: daftarKiriman, ambilKiriman: ambilKiriman };
+  var globalThis = { setupSistem: setupSistem, seedJika: seedJika, seedUlangMaster: seedUlangMaster, resetUntukGoLive: resetUntukGoLive, hapusTransaksiSebelum: hapusTransaksiSebelum, gabungItem: gabungItem, ambilAtauBuatFolder_: ambilAtauBuatFolder_, doGet: doGet, include: include, doPost: doPost, jsonOut_: jsonOut_, ss_: ss_, sheet_: sheet_, lupakanMemo_: lupakanMemo_, salinBaris_: salinBaris_, baca_: baca_, offsetZonaMs_: offsetZonaMs_, serialKeDate_: serialKeDate_, bacaSemuaBatch_: bacaSemuaBatch_, bacaSheet_: bacaSheet_, tambah_: tambah_, ubahBaris_: ubahBaris_, getSetting_: getSetting_, setSetting_: setSetting_, catatLog_: catatLog_, emailAktif_: emailAktif_, tglStr_: tglStr_, tglBaris_: tglBaris_, tglValid_: tglValid_, buatId_: buatId_, angka_: angka_, bulat_: bulat_, jam_: jam_, penggunaSaatIni_: penggunaSaatIni_, aksesPengguna_: aksesPengguna_, bolehModul_: bolehModul_, wajibModul_: wajibModul_, aksesTeks_: aksesTeks_, bolehReview_: bolehReview_, bolehAdmin_: bolehAdmin_, bolehLihatHpp_: bolehLihatHpp_, dihitung_: dihitung_, biayaProsesPerKg_: biayaProsesPerKg_, mataUang_: mataUang_, petaItem_: petaItem_, tambahMaster: tambahMaster, getKonteks: getKonteks, simpanPenerimaan: simpanPenerimaan, simpanPengiriman: simpanPengiriman, antrianReview: antrianReview, tinjauTransfer: tinjauTransfer, tinjauMassal: tinjauMassal, hitungStokSemua_: hitungStokSemua_, tanggalOpname_: tanggalOpname_, laporanStok: laporanStok, riwayatPenerimaan: riwayatPenerimaan, laporanPenjualan: laporanPenjualan, penandaPencatat_: penandaPencatat_, maksEditHari_: maksEditHari_, umurHari_: umurHari_, dalamBatasEdit_: dalamBatasEdit_, alasanKunci_: alasanKunci_, bolehEditEntri_: bolehEditEntri_, alasanWajib_: alasanWajib_, modulSheet_: modulSheet_, bolehFoto_: bolehFoto_, sheetFoto_: sheetFoto_, tambahFoto: tambahFoto, sheetDariId_: sheetDariId_, ringkasEntri_: ringkasEntri_, kelompokWaktu_: kelompokWaktu_, riwayatInput: riwayatInput, ambilEntri: ambilEntri, susunEdit_: susunEdit_, cariEntri_: cariEntri_, terapkanEdit_: terapkanEdit_, simpanEditEntri: simpanEditEntri, pesanKunci_: pesanKunci_, batalkanEntriSendiri: batalkanEntriSendiri, ajukanPermintaan_: ajukanPermintaan_, permintaanTertunda_: permintaanTertunda_, daftarPermintaan: daftarPermintaan, tinjauPermintaan: tinjauPermintaan, daftarPengguna: daftarPengguna, simpanPengguna: simpanPengguna, aktivitasStaf: aktivitasStaf, daftarSku: daftarSku, skuDipakai_: skuDipakai_, simpanSku: simpanSku, hapusSku: hapusSku, siapkanOpname: siapkanOpname, simpanOpname: simpanOpname, riwayatOpname: riwayatOpname, kalender: kalender, dataUrlKeBlob_: dataUrlKeBlob_, unggahFoto_: unggahFoto_, hapusFotoFile_: hapusFotoFile_, unggahFoto: unggahFoto, ocrSuratJalan: ocrSuratJalan, parseSuratJalan_: parseSuratJalan_, normalisasiAngka_: normalisasiAngka_, potongSekitar_: potongSekitar_, tesParserSuratJalan: tesParserSuratJalan, migrasiSkema: migrasiSkema, migrasiV9_: migrasiV9_, skuDihapusAdmin_: skuDihapusAdmin_, migrasiV10_: migrasiV10_, migrasiV11_: migrasiV11_, migrasiV11_1_: migrasiV11_1_, migrasiV12_0_1_: migrasiV12_0_1_, migrasiV13_6_: migrasiV13_6_, migrasiV12_3_: migrasiV12_3_, migrasiV10_1_: migrasiV10_1_, pastikanSkema_: pastikanSkema_, metodeHpp_: metodeHpp_, wajibPo_: wajibPo_, kunciWaktu_: kunciWaktu_, bolehPo_: bolehPo_, bolehSo_: bolehSo_, nomorPoBaru_: nomorPoBaru_, simpanPo: simpanPo, ubahPo: ubahPo, penerimaanPo_: penerimaanPo_, cekBatalPo_: cekBatalPo_, terapkanBatalPo_: terapkanBatalPo_, batalkanPo: batalkanPo, hapusPo: hapusPo, tutupDokumenJikaBatalSemua_: tutupDokumenJikaBatalSemua_, sinkronPo_: sinkronPo_, sinkronJatuhTempoPo_: sinkronJatuhTempoPo_, ringkasPo_: ringkasPo_, topValid_: topValid_, jatuhTempo_: jatuhTempo_, daftarPo: daftarPo, poTerbuka: poTerbuka, returTersedia: returTersedia, hitungReturSisa_: hitungReturSisa_, ringkasanPo: ringkasanPo, statusPoGabungan_: statusPoGabungan_, ringkasInvoice_: ringkasInvoice_, simpanInvoice: simpanInvoice, validasiInvoice: validasiInvoice, daftarInvoice: daftarInvoice, hitungRata_: hitungRata_, hargaRataItem_: hargaRataItem_, laporanNilaiStok: laporanNilaiStok, hitungUlangHpp: hitungUlangHpp, hitungUlangHpp_: hitungUlangHpp_, simpanKerusakan: simpanKerusakan, ringkasKerusakan_: ringkasKerusakan_, daftarKerusakan: daftarKerusakan, tinjauKerusakan: tinjauKerusakan, leadTimeHari_: leadTimeHari_, prediksiBeli: prediksiBeli, diagnosa: diagnosa, nomorSoBaru_: nomorSoBaru_, simpanSo: simpanSo, ubahSo: ubahSo, pengirimanSo_: pengirimanSo_, cekBatalSo_: cekBatalSo_, terapkanBatalSo_: terapkanBatalSo_, batalkanSo: batalkanSo, hapusSo: hapusSo, sinkronSo_: sinkronSo_, topDariValid_: topDariValid_, ukuranBaris_: ukuranBaris_, kirimPertamaSo_: kirimPertamaSo_, sinkronJatuhTempoSo_: sinkronJatuhTempoSo_, ringkasSo_: ringkasSo_, daftarSo: daftarSo, soTerbuka: soTerbuka, soKirimHariIni_: soKirimHariIni_, gantiDokumenSo_: gantiDokumenSo_, gabungSo: gabungSo, tambahBarisSo: tambahBarisSo, pisahSo: pisahSo, soDipesan_: soDipesan_, csvBaris_: csvBaris_, csv_: csv_, dalamBulan_: dalamBulan_, akhirBulan_: akhirBulan_, eksporBulanan: eksporBulanan, folderBackup_: folderBackup_, backupHarian: backupHarian, pasangBackupHarian: pasangBackupHarian, statusBackup: statusBackup, standarChassen_: standarChassen_, hitungSusutChassen_: hitungSusutChassen_, cariDaur_: cariDaur_, detailDaur_: detailDaur_, mulaiDaurUlang: mulaiDaurUlang, selesaikanDaurUlang: selesaikanDaurUlang, ringkasDaur_: ringkasDaur_, daftarDaurUlang: daftarDaurUlang, ambilDaurUlang: ambilDaurUlang, ubahDaurUlang: ubahDaurUlang, batalkanDaurUlang: batalkanDaurUlang, laporanDaurUlang: laporanDaurUlang, bsUmum_: bsUmum_, petaKualitas_: petaKualitas_, daftarOperator_: daftarOperator_, konfigurasiShift: konfigurasiShift, bolehShift_: bolehShift_, bolehOpnameProd_: bolehOpnameProd_, simpanLaporanShift: simpanLaporanShift, kolomShift_: kolomShift_, operatorStr_: operatorStr_, susunShift_: susunShift_, tulisDetailShift_: tulisDetailShift_, pecahOperator_: pecahOperator_, ringkasShift_: ringkasShift_, daftarLaporanShift: daftarLaporanShift, ambilLaporanShift: ambilLaporanShift, ubahLaporanShift: ubahLaporanShift, batalkanLaporanShift: batalkanLaporanShift, shiftAktif_: shiftAktif_, laporanProduksi: laporanProduksi, simpanOpnameProduksi: simpanOpnameProduksi, ringkasOpnameProd_: ringkasOpnameProd_, daftarOpnameProduksi: daftarOpnameProduksi, keluarGudangKeProduksi_: keluarGudangKeProduksi_, posisiStokTanggal_: posisiStokTanggal_, rekonsiliasiProduksi: rekonsiliasiProduksi, bulanStr_: bulanStr_, petaTutup_: petaTutup_, bulanTertutup_: bulanTertutup_, bulanTerakhirTertutup_: bulanTerakhirTertutup_, bulanSebelum_: bulanSebelum_, bulanValid_: bulanValid_, laporanBulanan_: laporanBulanan_, ringkasTutup_: ringkasTutup_, laporanBulanan: laporanBulanan, tutupBulan: tutupBulan, bukaBulan: bukaBulan, daftarTutupBulan: daftarTutupBulan, kgPerBal_: kgPerBal_, infoPerusahaan_: infoPerusahaan_, bolehDokumen_: bolehDokumen_, bolehSj_: bolehSj_, pengaturanDokumen: pengaturanDokumen, simpanPengaturanDokumen: simpanPengaturanDokumen, nomorWa_: nomorWa_, daftarKontakWa: daftarKontakWa, simpanKontakWa: simpanKontakWa, hapusKontakWa: hapusKontakWa, tokenDokumen_: tokenDokumen_, nomorInvoiceBaru_: nomorInvoiceBaru_, nomorSjBaru_: nomorSjBaru_, barisDokumen_: barisDokumen_, buatDokumen: buatDokumen, daftarDokumen: daftarDokumen, batalkanDokumen: batalkanDokumen, ambilDokumenPublik_: ambilDokumenPublik_, batasHari_: batasHari_, bolehKirim_: bolehKirim_, bolehSiapkan_: bolehSiapkan_, bolehLihatKiriman_: bolehLihatKiriman_, wajibKirim_: wajibKirim_, wajibSiapkan_: wajibSiapkan_, wajibLihatKiriman_: wajibLihatKiriman_, stempelKiriman_: stempelKiriman_, tglRencana_: tglRencana_, cariKiriman_: cariKiriman_, detailKiriman_: detailKiriman_, hapusDetailKiriman_: hapusDetailKiriman_, tulisDetailKiriman_: tulisDetailKiriman_, rapikanKirimanSesudahBatal_: rapikanKirimanSesudahBatal_, petaDijadwalkanSo_: petaDijadwalkanSo_, kirimanPerSo_: kirimanPerSo_, periksaBarisKiriman_: periksaBarisKiriman_, samaBaris_: samaBaris_, siapkanKiriman: siapkanKiriman, ubahKiriman: ubahKiriman, batalkanKiriman: batalkanKiriman, kirimKiriman: kirimKiriman, kirimLangsung: kirimLangsung, fotoSj: fotoSj, dokSjAktif_: dokSjAktif_, bolehFotoSj_: bolehFotoSj_, ringkasKiriman_: ringkasKiriman_, kirimanLama_: kirimanLama_, daftarKiriman: daftarKiriman, ambilKiriman: ambilKiriman, bolehKeuangan_: bolehKeuangan_, wajibKeuangan_: wajibKeuangan_, bolehLihatBayar_: bolehLihatBayar_, tglKas_: tglKas_, jumlahKas_: jumlahKas_, metodeKas_: metodeKas_, daftarKategoriKas_: daftarKategoriKas_, stempelKas_: stempelKas_, rpTeks_: rpTeks_, petaDokKas_: petaDokKas_, petaBayar_: petaBayar_, infoBayar_: infoBayar_, petaInfoBayar_: petaInfoBayar_, ringkasKas_: ringkasKas_, simpanKas: simpanKas, ubahKas: ubahKas, batalkanKas: batalkanKas, fotoKas: fotoKas, daftarKas: daftarKas, perjalananDok: perjalananDok, rentangKas_: rentangKas_, dataTagihan_: dataTagihan_, dataArusKas_: dataArusKas_, laporanKeuangan: laporanKeuangan, susunLaporanKeuangan_: susunLaporanKeuangan_, buatLaporanKeuangan: buatLaporanKeuangan, saldoAwalKas: saldoAwalKas };
 /* ==== Config.gs ==== */
 /**********************************************************************
  * IPC — Inventory & Production Control (v9)
@@ -18,7 +18,7 @@ export function pasangBackend(G) {
 
 var APP = {
   nama: 'IPC — Inventory & Production Control',
-  versi: '13.5.0',
+  versi: '13.6.0',
   zona: 'Asia/Jakarta',
   satuan: 'kg',
   folderFoto: 'IPC Foto Bukti'
@@ -51,7 +51,8 @@ var SHEET = {
   KONTAK_WA  : 'Master_Kontak_WA',  // v12: nomor WA tujuan kirim invoice / PO
   DOKUMEN    : 'Dokumen',           // v12: invoice (dari SO) & dokumen PO — snapshot JSON + token link
   KIRIMAN    : 'Kiriman',           // v13: draft kiriman (siapkan → surat jalan → kirim) — TIDAK dibaca stok / HPP / laporan
-  KIRIMAN_DETAIL: 'Kiriman_Detail'
+  KIRIMAN_DETAIL: 'Kiriman_Detail',
+  KAS        : 'Kas'                // v13.6: uang masuk / keluar — pembayaran SO, pembayaran PO, pendapatan & pengeluaran lain
 };
 
 var HEADER = {};
@@ -184,6 +185,12 @@ HEADER[SHEET.KIRIMAN_DETAIL] = [
   'ID','ID_Kiriman','Kode_Item','Nama_Item','Qty_Kg','ID_SO','Waktu'
 ];
 
+/* v13.6: satu baris per pembayaran. Jenis SO (uang masuk dari customer) / PO (uang keluar ke supplier) / LAIN (di luar SO & PO).
+   Foto_URL + Foto_ID = bukti transfer (opsional). Metode SALDO_AWAL = dianggap lunas sebelum fitur dipakai (tidak ikut arus kas). */
+HEADER[SHEET.KAS] = [
+  'ID','Waktu','Tanggal','Arah','Jenis','Ref','Pihak','Kategori','Jumlah','Metode','Keterangan',
+  'Foto_URL','Foto_ID','Status','Dicatat_Oleh','Nama_Pencatat','Catatan_Tinjau','Log_Edit'
+];
 HEADER[SHEET.LOG] = [
   'Waktu','Email','Aksi','Referensi','Detail'
 ];
@@ -246,10 +253,11 @@ var NAMA_KUALITAS = { KW: 'KW', SUPER: 'Super', SUPER_PLUS: 'Super Plus' };
 var PERAN = { STAF: 'STAF', SUPERVISOR: 'SUPERVISOR', ADMIN: 'ADMIN' };
 /* v11: akses per modul. ADMIN = semua. SUPERVISOR = modul yang tercantum di kolom Akses (kosong = semua).
    STAF = GUDANG saja. Laporan (termasuk harga/HPP) tetap untuk semua SUPERVISOR/ADMIN. */
-var MODUL = { PO: 'PO', SO: 'SO', PRODUKSI: 'PRODUKSI', GUDANG: 'GUDANG', MANAJEMEN: 'MANAJEMEN' };
-var DAFTAR_MODUL = ['PO', 'SO', 'PRODUKSI', 'GUDANG', 'MANAJEMEN'];
+var MODUL = { PO: 'PO', SO: 'SO', PRODUKSI: 'PRODUKSI', GUDANG: 'GUDANG', MANAJEMEN: 'MANAJEMEN', KEUANGAN: 'KEUANGAN' };   // v13.6: + KEUANGAN
+var DAFTAR_MODUL = ['PO', 'SO', 'PRODUKSI', 'GUDANG', 'MANAJEMEN', 'KEUANGAN'];
 var NAMA_MODUL = { PO: 'Pesanan pembelian (PO) & invoice', SO: 'Sales order (SO)', PRODUKSI: 'Laporan produksi & opname produksi',
-                   GUDANG: 'Gudang: penerimaan, pengiriman, retur, rusak, daur ulang', MANAJEMEN: 'Manajemen: opname gudang, SKU, tutup bulan, aktivitas, backup' };
+                   GUDANG: 'Gudang: penerimaan, pengiriman, retur, rusak, daur ulang', MANAJEMEN: 'Manajemen: opname gudang, SKU, tutup bulan, aktivitas, backup',
+                   KEUANGAN: 'Keuangan: pembayaran SO & PO, pendapatan / pengeluaran lain, laporan piutang & arus kas' };
 var LOKASI = { GBJ: 'GBJ' };   // v9: satu gudang saja — pekerjaan berjalan di GBJ
 
 var DEFAULT_SUSUT_CHASSEN_PERSEN     = 5.0;   // v9: susut normal scrap → biji plastik di mesin chassen
@@ -300,7 +308,7 @@ var DUMMY_PENGGUNA = [
   ['', 'Admin',        PERAN.ADMIN,      'HQ',       '1234', 'YA', ''],
   ['', 'Direktur',     PERAN.ADMIN,      'HQ',       '2468', 'YA', ''],
   ['', 'Manager',      PERAN.SUPERVISOR, 'GBJ',      '1357', 'YA', ''],            // semua modul
-  ['', 'Yansen',       PERAN.SUPERVISOR, 'Purchasing','2211', 'YA', 'PO,SO,GUDANG'],  // v12.0.1: PO & invoice + SO + semua pekerjaan gudang
+  ['', 'Yansen',       PERAN.SUPERVISOR, 'Purchasing','2211', 'YA', 'PO,SO,GUDANG,KEUANGAN'],  // v12.0.1: PO & invoice + SO + semua pekerjaan gudang
   ['', 'Deny',         PERAN.SUPERVISOR, 'Sales',    '3322', 'YA', 'SO'],          // v11: sales order
   ['', 'Bastari',      PERAN.SUPERVISOR, 'Produksi', '4433', 'YA', 'PRODUKSI']     // v11: laporan shift & opname produksi
   /* v11.1: tidak ada akun Staff Gudang lagi — gudang dikerjakan Yansen. Peran STAF tetap tersedia di Admin → Pengguna. */
@@ -332,7 +340,10 @@ var DEFAULT_SETTING = [
   ['PERUSAHAAN_EMAIL','','v12: email di kop dokumen'],
   ['PERUSAHAAN_BANK','','v12: rekening pembayaran (bank, nomor, atas nama) di invoice'],
   ['DOK_CATATAN_INVOICE','','v12: catatan bawah invoice (syarat pembayaran dll)'],
-  ['DOK_CATATAN_PO','','v12: catatan bawah dokumen PO']
+  ['DOK_CATATAN_PO','','v12: catatan bawah dokumen PO'],
+  /* v13.6: kategori pendapatan / pengeluaran lain (dipisah titik koma) */
+  ['KAS_KATEGORI_MASUK','Penjualan BS / afval; Ongkos kirim ditagih ke customer; Lain-lain','v13.6: pilihan kategori pendapatan lain (pisahkan dengan titik koma)'],
+  ['KAS_KATEGORI_KELUAR','Gaji & upah; Listrik & air; Ongkos kirim / transport; Perawatan mesin; Jasa chassen; Top up kas kecil; Lain-lain','v13.6: pilihan kategori pengeluaran lain (pisahkan dengan titik koma)']
 ];
 
 /* ------------------------------------------------------------------ *
@@ -422,7 +433,7 @@ function resetUntukGoLive() {
   var ss = SpreadsheetApp.getActiveSpreadsheet();
   [SHEET.PENERIMAAN, SHEET.PENGIRIMAN, SHEET.SHIFT, SHEET.SHIFT_DETAIL, SHEET.OPNAME,
    SHEET.PERMINTAAN, SHEET.PO, SHEET.INVOICE, SHEET.KERUSAKAN, SHEET.SO, SHEET.DAUR, SHEET.DAUR_DETAIL, SHEET.TUTUP, SHEET.OPNAME_PROD,
-   SHEET.KIRIMAN, SHEET.KIRIMAN_DETAIL].forEach(function (n) {
+   SHEET.KIRIMAN, SHEET.KIRIMAN_DETAIL, SHEET.KAS].forEach(function (n) {
     var sh = ss.getSheetByName(n);
     if (sh && sh.getLastRow() >= 2) sh.deleteRows(2, sh.getLastRow() - 1);
   });
@@ -472,6 +483,7 @@ function hapusTransaksiSebelum(tanggal) {
   hapus(SHEET.INVOICE, sebelum('Tanggal'));
   hapus(SHEET.KERUSAKAN, sebelum('Tanggal'));
   hapus(SHEET.SO, sebelum('Tanggal'));
+  hapus(SHEET.KAS, sebelum('Tanggal'));
   induk = {};   // v13: DO / kiriman (draft) ikut tanggal rencananya
   hapus(SHEET.KIRIMAN, sebelum('Tanggal_Rencana')).forEach(function (r) { induk[r.ID] = 1; });
   hapus(SHEET.KIRIMAN_DETAIL, function (r) { return !!induk[r.ID_Kiriman]; });
@@ -588,7 +600,9 @@ var RPC_WL = {
   /* v13: alur kirim (draft → surat jalan → kirim → foto SJ) */
   siapkanKiriman:1, ubahKiriman:1, kirimKiriman:1, batalkanKiriman:1, daftarKiriman:1, ambilKiriman:1, fotoSj:1,
   /* v13.1: Buat DO opsional — Kirim langsung dari SO / layar DO / daur (DO + kirim dalam satu panggilan) */
-  kirimLangsung:1
+  kirimLangsung:1,
+  /* v13.6: keuangan — pembayaran SO / PO, pendapatan & pengeluaran lain, perjalanan dokumen, laporan */
+  simpanKas:1, ubahKas:1, batalkanKas:1, fotoKas:1, daftarKas:1, perjalananDok:1, laporanKeuangan:1, buatLaporanKeuangan:1
 };
 
 function doPost(e) {
@@ -1082,6 +1096,8 @@ function getKonteks(ident) {
     bisaSo: bolehSo_(u),
     bisaSj: bolehSj_(u),           // v12.9: boleh membuat surat jalan (delivery order)
     bisaKirim: bolehKirim_(u),     // v13: boleh menyiapkan & mengirim kiriman (Manager / Admin dengan GUDANG)
+    bisaKeuangan: bolehKeuangan_(u),                       // v13.6: mencatat pembayaran, kas lain-lain, laporan keuangan
+    lihatBayarSo: bolehLihatBayar_(u, JENIS_KAS.SO), lihatBayarPo: bolehLihatBayar_(u, JENIS_KAS.PO),
     modul: u.akses,                        // v11: { PO, SO, PRODUKSI, GUDANG, MANAJEMEN }
     metodeHpp: metodeHpp_(),
     kualitas: petaKualitas_().map(function (q) { return { kualitas: q.kualitas, nama: q.nama, biji: q.biji ? q.biji.kode : '', roll: q.roll ? q.roll.kode : '', jadi: q.jadi ? q.jadi.kode : '', bs: q.bs ? q.bs.kode : '' }; }),
@@ -2670,6 +2686,7 @@ function migrasiSkema() {
   migrasiV11_1_(ss);
   migrasiV12_0_1_(ss);
   migrasiV12_3_(ss);
+  migrasiV13_6_(ss);
   Object.keys(SHEET).forEach(function (k) {
     var nama = SHEET[k], head = HEADER[nama];
     var sh = ss.getSheetByName(nama);
@@ -2874,6 +2891,26 @@ function migrasiV12_0_1_(ss) {
   });
   lupakanMemo_(SHEET.PENGGUNA);
   catatLog_('MIGRASI_V12_0_1', '', n ? 'Yansen + SO' : 'tidak ada perubahan');
+}
+
+/** v13.6: modul KEUANGAN — sekali saja: manager yang sudah memegang PO + SO (pembelian & penjualan) ikut mendapat Keuangan.
+ *  Akun dengan Akses kosong (semua modul) dan ADMIN sudah otomatis punya. Sesudah itu admin bebas mengubahnya di Admin → Pengguna. */
+function migrasiV13_6_(ss) {
+  if (!ss.getSheetByName(SHEET.PENGGUNA) || !ss.getSheetByName(SHEET.LOG)) return;
+  if (baca_(SHEET.LOG).some(function (l) { return l.Aksi === 'MIGRASI_V13_6'; })) return;
+  /* James, 9 Des 2026: yang mencatat keuangan adalah Yansen. Akun lain diberi lewat Admin → Pengguna (centang KEUANGAN).
+     Akun dengan Akses kosong (semua modul) dan ADMIN sudah otomatis punya. */
+  var nama = [];
+  baca_(SHEET.PENGGUNA).forEach(function (r) {
+    if (r.Peran !== PERAN.SUPERVISOR || String(r.Nama).trim().toLowerCase() !== 'yansen') return;
+    var ak = aksesTeks_(r.Akses); if (!ak) return;
+    var list = ak.split(',');
+    if (list.indexOf('KEUANGAN') >= 0) return;
+    list.push('KEUANGAN');
+    ubahBaris_(SHEET.PENGGUNA, r._baris, { Akses: aksesTeks_(list) }); nama.push(r.Nama);
+  });
+  lupakanMemo_(SHEET.PENGGUNA);
+  catatLog_('MIGRASI_V13_6', '', nama.length ? 'Keuangan untuk: ' + nama.join(', ') : 'tidak ada perubahan');
 }
 
 /** v12.3: no. surat jalan jadi opsional — setting WAJIB_SJ_KELUAR YA (bawaan lama) → TIDAK, sekali saja (admin boleh menyalakan lagi). */
@@ -3234,11 +3271,14 @@ function daftarPo(ident, status, hari) {
   var u = penggunaSaatIni_(ident);
   var lihatHarga = bolehLihatHpp_(u);
   var batas = new Date(); batas.setDate(batas.getDate() - (hari || 90));
+  var byr = petaInfoBayar_(u, JENIS_KAS.PO);   // v13.6: status bayar per nomor PO (null kalau tidak boleh lihat)
   return baca_(SHEET.PO).filter(function (r) {
+    var buka = r.Status === STATUS_PO.TERBUKA || r.Status === STATUS_PO.SEBAGIAN;
+    if (status === 'LENGKAP') return buka || new Date(r.Waktu) >= batas;   // v13.6
     if (status === 'SEMUA') return new Date(r.Waktu) >= batas;
-    if (!status) return r.Status === STATUS_PO.TERBUKA || r.Status === STATUS_PO.SEBAGIAN;
+    if (!status) return buka;
     return r.Status === status && new Date(r.Waktu) >= batas;
-  }).map(function (r) { return ringkasPo_(r, lihatHarga); }).reverse();
+  }).map(function (r) { var o = ringkasPo_(r, lihatHarga); if (byr && byr[o.noPo]) o.bayar = byr[o.noPo]; return o; }).reverse();
 }
 
 /** Baris PO yang masih bisa diterima (untuk form penerimaan staf) — tanpa harga. */
@@ -4003,11 +4043,14 @@ function daftarSo(ident, status, hari) {
   var lihatHarga = bolehLihatHpp_(u);
   var batas = new Date(); batas.setDate(batas.getDate() - (hari || 90));
   var pj = petaDijadwalkanSo_(), pk = kirimanPerSo_();   // v13: kg dijadwalkan per baris + DO per nomor SO
+  var byr = petaInfoBayar_(u, JENIS_KAS.SO);              // v13.6: status bayar per nomor SO (null kalau tidak boleh lihat)
   return baca_(SHEET.SO).filter(function (r) {
+    var buka = r.Status === STATUS_SO.TERBUKA || r.Status === STATUS_SO.SEBAGIAN;
+    if (status === 'LENGKAP') return buka || new Date(r.Waktu) >= batas;   // v13.6: yang belum selesai (umur berapa pun) + semua dalam rentang hari
     if (status === 'SEMUA') return new Date(r.Waktu) >= batas;
-    if (!status) return r.Status === STATUS_SO.TERBUKA || r.Status === STATUS_SO.SEBAGIAN;
+    if (!status) return buka;
     return r.Status === status && new Date(r.Waktu) >= batas;
-  }).map(function (r) { var o = ringkasSo_(r, lihatHarga, pj); o.kiriman = pk[o.noSo] || []; return o; }).reverse();
+  }).map(function (r) { var o = ringkasSo_(r, lihatHarga, pj); o.kiriman = pk[o.noSo] || []; if (byr && byr[o.noSo]) o.bayar = byr[o.noSo]; return o; }).reverse();
 }
 
 /** Untuk form pengiriman (staf): baris SO yang masih harus dikirim, TANPA harga. */
@@ -6263,9 +6306,447 @@ function ambilKiriman(id, ident) {
   return o;
 }
 
+/* ==== Keuangan.gs ==== */
+/**********************************************************************
+ * IPC — Keuangan.gs (v13.6): uang masuk & keluar
+ *
+ * Satu sheet `Kas`, satu baris per pembayaran:
+ *   Jenis SO   → uang MASUK dari customer untuk satu nomor SO (DP, cicilan, pelunasan — boleh sebelum barang dikirim)
+ *   Jenis PO   → uang KELUAR ke supplier untuk satu nomor PO
+ *   Jenis LAIN → pendapatan / pengeluaran lain di luar SO & PO (dicatat Yansen, tanpa persetujuan — hanya untuk laporan)
+ * Bukti transfer (foto) selalu opsional. Batal = Status DIBATALKAN + alasan, tidak pernah dihapus.
+ * Pembayaran TIDAK mengubah stok, HPP, atau laba bulanan (laba tetap dihitung saat barang dikirim).
+ * Metode SALDO_AWAL = tanda "sudah lunas sebelum fitur ini dipakai" — tidak ikut laporan arus kas.
+ *
+ * Akses: mencatat / mengubah / laporan keuangan = modul KEUANGAN. Melihat status bayar di kartu SO / PO =
+ * KEUANGAN atau modul SO / PO-nya. STAF tidak pernah menerima angka apa pun dari file ini.
+ **********************************************************************/
+
+var ARAH_KAS   = { MASUK: 'MASUK', KELUAR: 'KELUAR' };
+var JENIS_KAS  = { SO: 'SO', PO: 'PO', LAIN: 'LAIN' };
+var STATUS_KAS = { AKTIF: 'AKTIF', DIBATALKAN: 'DIBATALKAN' };
+var METODE_KAS = ['TRANSFER', 'TUNAI', 'GIRO'];
+var METODE_SALDO_AWAL = 'SALDO_AWAL';
+var KAS_MUNDUR_HARI = 400;   // tanggal pembayaran boleh dimundurkan lebih jauh dari transaksi stok (tidak menyentuh bulan tertutup)
+
+function bolehKeuangan_(u) { return !!u && bolehReview_(u) && bolehModul_(u, MODUL.KEUANGAN); }
+function wajibKeuangan_(u) { if (!bolehKeuangan_(u)) throw new Error('Hanya akun dengan akses Keuangan yang bisa mencatat / melihat pembayaran ini.'); }
+/** Boleh melihat status bayar di kartu SO / PO: Keuangan, atau manager dengan modul SO / PO-nya. */
+function bolehLihatBayar_(u, jenis) {
+  if (!u || !bolehReview_(u)) return false;
+  return bolehModul_(u, MODUL.KEUANGAN) || bolehModul_(u, jenis === JENIS_KAS.PO ? MODUL.PO : MODUL.SO);
+}
+
+function tglKas_(s) {
+  var hariIni = tglStr_(new Date());
+  s = String(s || '').trim();
+  if (!s) return hariIni;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) throw new Error('Format tanggal harus YYYY-MM-DD.');
+  if (s > hariIni) throw new Error('Tanggal pembayaran tidak boleh di masa depan.');
+  var batas = new Date(); batas.setDate(batas.getDate() - KAS_MUNDUR_HARI);
+  if (s < tglStr_(batas)) throw new Error('Tanggal pembayaran terlalu lama (maks ' + KAS_MUNDUR_HARI + ' hari ke belakang).');
+  return s;
+}
+function jumlahKas_(v) {
+  var n = bulat_(angka_(v), 0);
+  if (!(n > 0)) throw new Error('Jumlah uang harus lebih dari 0.');
+  if (n > 1e12) throw new Error('Jumlah uang terlalu besar — cek lagi angkanya.');
+  return n;
+}
+function metodeKas_(v) {
+  v = String(v || '').toUpperCase().trim();
+  return METODE_KAS.indexOf(v) >= 0 ? v : 'TRANSFER';
+}
+function daftarKategoriKas_(arah) {
+  var teks = getSetting_(arah === ARAH_KAS.MASUK ? 'KAS_KATEGORI_MASUK' : 'KAS_KATEGORI_KELUAR');
+  return String(teks || '').split(/[;\n]+/).map(function (s) { return s.trim(); }).filter(Boolean);
+}
+function stempelKas_(u, teks) { return Utilities.formatDate(new Date(), APP.zona, 'dd/MM HH:mm') + ' ' + u.nama + ': ' + teks; }
+function rpTeks_(n) { return 'Rp ' + String(Math.round(angka_(n))).replace(/\B(?=(\d{3})+(?!\d))/g, '.'); }
+
+/* ================= ringkasan per nomor SO / PO ================= */
+
+/** { no: { nilai, nilaiJalan, kg, kgJalan, pihak, tanggal, rencana, jatuhTempo, topHari, topDari, aktif, pembuat } } — hanya baris yang tidak dibatalkan. */
+function petaDokKas_(jenis) {
+  var po = jenis === JENIS_KAS.PO, peta = {};
+  baca_(po ? SHEET.PO : SHEET.SO).forEach(function (r) {
+    var no = String(po ? r.No_PO : r.No_SO || '');
+    if (!no) return;
+    var x = peta[no];
+    if (!x) x = peta[no] = { no: no, nilai: 0, nilaiJalan: 0, kg: 0, kgJalan: 0, pihak: String(po ? r.Supplier : r.Customer || ''), tanggal: r.Tanggal || '',
+                             rencana: (po ? r.Perkiraan_Datang : r.Tanggal_Kirim) || '', jatuhTempo: '', topHari: 0, topDari: 'KIRIM', aktif: false, pembuat: r.Nama_Pembuat || '', ids: [] };
+    if (r.Status === STATUS_PO.DIBATALKAN) return;
+    var qty = angka_(r.Qty_Kg), jalan = angka_(po ? r.Qty_Diterima_Kg : r.Qty_Dikirim_Kg), harga = angka_(r.Harga_Per_Kg);
+    x.aktif = true; x.ids.push(r.ID);
+    x.kg += qty; x.kgJalan += jalan; x.nilai += qty * harga; x.nilaiJalan += jalan * harga;
+    if (!x.jatuhTempo || String(r.Jatuh_Tempo || '') > x.jatuhTempo) x.jatuhTempo = String(r.Jatuh_Tempo || '');
+    x.topHari = angka_(r.TOP_Hari); x.topDari = topDariValid_(r.TOP_Dari);
+    if (!x.rencana) x.rencana = (po ? r.Perkiraan_Datang : r.Tanggal_Kirim) || '';
+  });
+  Object.keys(peta).forEach(function (no) { var x = peta[no]; x.nilai = bulat_(x.nilai, 0); x.nilaiJalan = bulat_(x.nilaiJalan, 0); x.kg = bulat_(x.kg, 3); x.kgJalan = bulat_(x.kgJalan, 3); });
+  return peta;
+}
+/** { ref: { dibayar, baris: [row Kas aktif] } } untuk satu jenis (SO / PO). */
+function petaBayar_(jenis) {
+  var peta = {};
+  baca_(SHEET.KAS).forEach(function (r) {
+    if (r.Jenis !== jenis || r.Status === STATUS_KAS.DIBATALKAN) return;
+    var ref = String(r.Ref || ''); if (!ref) return;
+    var x = peta[ref] || (peta[ref] = { dibayar: 0, baris: [] });
+    x.dibayar += angka_(r.Jumlah); x.baris.push(r);
+  });
+  return peta;
+}
+/** Status bayar satu SO / PO. BELUM · SEBAGIAN (DP / cicilan) · LUNAS · LEBIH · TANPA (nilai 0). */
+function infoBayar_(x, pb, hariIni) {
+  var dibayar = bulat_(pb ? pb.dibayar : 0, 0), nilai = x.nilai, status;
+  if (!(nilai > 0)) status = dibayar > 0 ? 'LEBIH' : 'TANPA';
+  else if (!(dibayar > 0)) status = 'BELUM';
+  else if (dibayar + 0.5 < nilai) status = 'SEBAGIAN';
+  else status = dibayar > nilai + 0.5 ? 'LEBIH' : 'LUNAS';
+  var sisa = Math.max(0, bulat_(nilai - dibayar, 0));
+  var tagihan = Math.max(0, bulat_(x.nilaiJalan - dibayar, 0));       // piutang / hutang: barang sudah jalan, uang belum
+  var muka = Math.max(0, bulat_(dibayar - x.nilaiJalan, 0));         // uang muka: uang sudah, barang belum
+  var berjalan = x.topDari === 'DOKUMEN' || x.kgJalan > 0;           // tempo dari tanggal kirim baru berjalan sesudah barang jalan
+  var lewat = sisa > 0 && berjalan && !!x.jatuhTempo && x.jatuhTempo < hariIni;
+  return { nilai: nilai, nilaiJalan: x.nilaiJalan, dibayar: dibayar, sisa: sisa, tagihan: tagihan, uangMuka: muka, status: status,
+           lewatTempo: lewat, jatuhTempo: x.jatuhTempo, kali: pb ? pb.baris.length : 0 };
+}
+/** Dipakai daftarSo / daftarPo: { no: infoBayar } — null kalau pengguna tidak boleh melihat. */
+function petaInfoBayar_(u, jenis) {
+  if (!bolehLihatBayar_(u, jenis)) return null;
+  var dok = petaDokKas_(jenis), pb = petaBayar_(jenis), hariIni = tglStr_(new Date()), out = {};
+  Object.keys(dok).forEach(function (no) { out[no] = infoBayar_(dok[no], pb[no], hariIni); });
+  return out;
+}
+function ringkasKas_(r) {
+  return { id: r.ID, tanggal: r.Tanggal || '', arah: r.Arah, jenis: r.Jenis, ref: r.Ref || '', pihak: r.Pihak || '', kategori: r.Kategori || '',
+           jumlah: angka_(r.Jumlah), metode: r.Metode || '', keterangan: r.Keterangan || '', foto: r.Foto_URL || '', status: r.Status,
+           pencatat: r.Nama_Pencatat || '', waktu: r.Waktu ? jam_(r.Waktu) : '', alasan: r.Catatan_Tinjau || '', logEdit: r.Log_Edit || '',
+           saldoAwal: r.Metode === METODE_SALDO_AWAL };
+}
+
+/* ================= tulis ================= */
+
+/**
+ * p = { jenis:'SO'|'PO'|'LAIN', ref (No_SO / No_PO), arah (LAIN: MASUK|KELUAR), tanggal, jumlah, metode, kategori (LAIN), pihak (LAIN, opsional),
+ *       keterangan, foto (dataURL, opsional), izinkanLebih }
+ */
+function simpanKas(p, ident) {
+  var u = penggunaSaatIni_(ident);
+  wajibKeuangan_(u);
+  p = p || {};
+  var jenis = JENIS_KAS[String(p.jenis || '').toUpperCase()];
+  if (!jenis) throw new Error('Jenis pembayaran tidak dikenal.');
+  var tanggal = tglKas_(p.tanggal), jumlah = jumlahKas_(p.jumlah), metode = metodeKas_(p.metode);
+  var ket = String(p.keterangan || '').trim().slice(0, 300);
+  if (p.foto && String(p.foto).indexOf('data:image') !== 0) throw new Error('Bukti harus berupa foto.');
+  var arah, ref = '', pihak = '', kategori = '';
+  var lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  lupakanMemo_();
+  try {
+    if (jenis === JENIS_KAS.LAIN) {
+      arah = String(p.arah || '').toUpperCase() === ARAH_KAS.MASUK ? ARAH_KAS.MASUK : ARAH_KAS.KELUAR;
+      kategori = String(p.kategori || '').trim().slice(0, 60);
+      if (!kategori) throw new Error('Kategori belum dipilih.');
+      pihak = String(p.pihak || '').trim().slice(0, 120);
+    } else {
+      arah = jenis === JENIS_KAS.SO ? ARAH_KAS.MASUK : ARAH_KAS.KELUAR;
+      ref = String(p.ref || '').trim();
+      var x = petaDokKas_(jenis)[ref];
+      if (!x) throw new Error((jenis === JENIS_KAS.SO ? 'SO ' : 'PO ') + (ref || '(kosong)') + ' tidak ditemukan.');
+      if (!x.aktif) throw new Error((jenis === JENIS_KAS.SO ? 'SO ' : 'PO ') + ref + ' sudah dibatalkan — pembayaran tidak bisa dicatat.');
+      pihak = x.pihak;
+      var info = infoBayar_(x, petaBayar_(jenis)[ref], tglStr_(new Date()));
+      if (jumlah > info.sisa + 0.5 && !p.izinkanLebih) {
+        var e = new Error('Jumlah ' + rpTeks_(jumlah) + ' lebih besar dari sisa yang belum dibayar (' + rpTeks_(info.sisa) + ').');
+        throw e;
+      }
+    }
+    var foto = p.foto ? unggahFoto_(p.foto, 'KAS') : { url: '', id: '' };
+    var id = buatId_('KAS');
+    tambah_(SHEET.KAS, { ID: id, Waktu: new Date(), Tanggal: tanggal, Arah: arah, Jenis: jenis, Ref: ref, Pihak: pihak, Kategori: kategori, Jumlah: jumlah,
+                         Metode: metode, Keterangan: ket, Foto_URL: foto.url || '', Foto_ID: foto.id || '', Status: STATUS_KAS.AKTIF,
+                         Dicatat_Oleh: penandaPencatat_(u), Nama_Pencatat: u.nama, Catatan_Tinjau: '', Log_Edit: '' });
+    catatLog_('KAS_SIMPAN', id, [arah, jenis, ref || kategori, pihak, jumlah, tanggal].join(' | '));
+    var hasil = { ok: true, id: id, jumlah: jumlah, arah: arah, jenis: jenis, ref: ref, fotoGagal: !!(p.foto && !foto.url) };
+    if (ref) hasil.bayar = infoBayar_(petaDokKas_(jenis)[ref], petaBayar_(jenis)[ref], tglStr_(new Date()));
+    return hasil;
+  } finally { lock.releaseLock(); }
+}
+
+/** perubahan = { tanggal, jumlah, metode, kategori, pihak, keterangan } — hanya yang dikirim yang diubah. */
+function ubahKas(id, perubahan, ident) {
+  var u = penggunaSaatIni_(ident);
+  wajibKeuangan_(u);
+  perubahan = perubahan || {};
+  var lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  lupakanMemo_();
+  try {
+    var r = cariEntri_(SHEET.KAS, id);
+    if (r.Status === STATUS_KAS.DIBATALKAN) throw new Error('Pembayaran ini sudah dibatalkan.');
+    if (r.Metode === METODE_SALDO_AWAL) throw new Error('Saldo awal tidak bisa diubah — batalkan lalu catat pembayaran yang benar.');
+    var ubah = {}, log = [];
+    if (perubahan.tanggal !== undefined) { var tg = tglKas_(perubahan.tanggal); if (tg !== String(r.Tanggal)) { ubah.Tanggal = tg; log.push('tanggal ' + r.Tanggal + ' → ' + tg); } }
+    if (perubahan.jumlah !== undefined) {
+      var j = jumlahKas_(perubahan.jumlah);
+      if (j !== angka_(r.Jumlah)) {
+        if (r.Ref && j > angka_(r.Jumlah) && !perubahan.izinkanLebih) {
+          var info = infoBayar_(petaDokKas_(r.Jenis)[r.Ref] || { nilai: 0, nilaiJalan: 0, kgJalan: 0 }, petaBayar_(r.Jenis)[r.Ref], tglStr_(new Date()));
+          if (j - angka_(r.Jumlah) > info.sisa + 0.5) throw new Error('Jumlah baru melebihi sisa yang belum dibayar (' + rpTeks_(info.sisa + angka_(r.Jumlah)) + ').');
+        }
+        ubah.Jumlah = j; log.push('jumlah ' + rpTeks_(r.Jumlah) + ' → ' + rpTeks_(j));
+      }
+    }
+    if (perubahan.metode !== undefined) { var m = metodeKas_(perubahan.metode); if (m !== r.Metode) { ubah.Metode = m; log.push('cara bayar ' + r.Metode + ' → ' + m); } }
+    if (perubahan.keterangan !== undefined) { var k = String(perubahan.keterangan || '').trim().slice(0, 300); if (k !== String(r.Keterangan || '')) { ubah.Keterangan = k; log.push('keterangan diubah'); } }
+    if (r.Jenis === JENIS_KAS.LAIN) {
+      if (perubahan.kategori !== undefined) { var kt = String(perubahan.kategori || '').trim().slice(0, 60); if (!kt) throw new Error('Kategori belum dipilih.'); if (kt !== String(r.Kategori || '')) { ubah.Kategori = kt; log.push('kategori ' + r.Kategori + ' → ' + kt); } }
+      if (perubahan.pihak !== undefined) { var ph = String(perubahan.pihak || '').trim().slice(0, 120); if (ph !== String(r.Pihak || '')) { ubah.Pihak = ph; log.push('nama diubah'); } }
+    }
+    if (!log.length) return { ok: true, berubah: false };
+    ubah.Log_Edit = [r.Log_Edit, stempelKas_(u, log.join('; '))].filter(String).join('\n');
+    ubahBaris_(SHEET.KAS, r._baris, ubah);
+    catatLog_('KAS_UBAH', id, log.join('; '));
+    return { ok: true, berubah: true };
+  } finally { lock.releaseLock(); }
+}
+
+function batalkanKas(id, alasan, ident) {
+  var u = penggunaSaatIni_(ident);
+  wajibKeuangan_(u);
+  alasan = alasanWajib_(alasan);
+  var lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  lupakanMemo_();
+  try {
+    var r = cariEntri_(SHEET.KAS, id);
+    if (r.Status === STATUS_KAS.DIBATALKAN) throw new Error('Pembayaran ini sudah dibatalkan.');
+    ubahBaris_(SHEET.KAS, r._baris, { Status: STATUS_KAS.DIBATALKAN, Catatan_Tinjau: alasan, Log_Edit: [r.Log_Edit, stempelKas_(u, 'dibatalkan — ' + alasan)].filter(String).join('\n') });
+    catatLog_('KAS_BATAL', id, [r.Jenis, r.Ref || r.Kategori, r.Jumlah, alasan].join(' | '));
+    return { ok: true };
+  } finally { lock.releaseLock(); }
+}
+
+/** Tambah / ganti foto bukti transfer. */
+function fotoKas(id, foto, ident) {
+  var u = penggunaSaatIni_(ident);
+  wajibKeuangan_(u);
+  if (!foto || String(foto).indexOf('data:image') !== 0) throw new Error('Foto belum dipilih.');
+  var lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  lupakanMemo_();
+  try {
+    var r = cariEntri_(SHEET.KAS, id);
+    if (r.Status === STATUS_KAS.DIBATALKAN) throw new Error('Pembayaran ini sudah dibatalkan.');
+    var f = unggahFoto_(foto, 'KAS');
+    if (!f.url) throw new Error('Foto gagal disimpan — coba lagi.');
+    var ganti = !!r.Foto_URL;
+    if (ganti) hapusFotoFile_(r.Foto_ID, r.Foto_URL);
+    ubahBaris_(SHEET.KAS, r._baris, { Foto_URL: f.url, Foto_ID: f.id || '', Log_Edit: [r.Log_Edit, stempelKas_(u, ganti ? 'bukti diganti' : 'bukti ditambahkan')].filter(String).join('\n') });
+    return { ok: true, foto: f.url };
+  } finally { lock.releaseLock(); }
+}
+
+/* ================= baca ================= */
+
+/** f = { dari, sampai, jenis ('LAIN' | 'SO' | 'PO' | ''), arah, denganBatal } → baris terbaru dulu + total. */
+function daftarKas(ident, f) {
+  var u = penggunaSaatIni_(ident);
+  wajibKeuangan_(u);
+  f = f || {};
+  var rows = baca_(SHEET.KAS).filter(function (r) {
+    if (f.jenis && r.Jenis !== f.jenis) return false;
+    if (f.arah && r.Arah !== f.arah) return false;
+    if (f.dari && String(r.Tanggal) < f.dari) return false;
+    if (f.sampai && String(r.Tanggal) > f.sampai) return false;
+    if (!f.denganBatal && r.Status === STATUS_KAS.DIBATALKAN) return false;
+    return true;
+  }).map(ringkasKas_);
+  rows.sort(function (a, b) { return String(b.tanggal).localeCompare(String(a.tanggal)) || String(b.id).localeCompare(String(a.id)); });
+  var masuk = 0, keluar = 0;
+  rows.forEach(function (r) { if (r.status === STATUS_KAS.DIBATALKAN || r.saldoAwal) return; if (r.arah === ARAH_KAS.MASUK) masuk += r.jumlah; else keluar += r.jumlah; });
+  return { baris: rows.slice(0, 400), masuk: bulat_(masuk, 0), keluar: bulat_(keluar, 0),
+           kategoriMasuk: daftarKategoriKas_(ARAH_KAS.MASUK), kategoriKeluar: daftarKategoriKas_(ARAH_KAS.KELUAR) };
+}
+
+/**
+ * Perjalanan satu SO / PO: dibuat → pembayaran (boleh kapan saja) → barang dikirim / diterima.
+ * Manager dengan modul SO / PO melihat; angka uang hanya ikut kalau boleh melihat pembayaran.
+ */
+function perjalananDok(jenis, no, ident) {
+  var u = penggunaSaatIni_(ident);
+  jenis = String(jenis || '').toUpperCase() === JENIS_KAS.PO ? JENIS_KAS.PO : JENIS_KAS.SO;
+  if (!bolehLihatBayar_(u, jenis)) throw new Error('Akun ini tidak boleh melihat pembayaran ' + jenis + '.');
+  no = String(no || '').trim();
+  var x = petaDokKas_(jenis)[no];
+  if (!x) throw new Error((jenis === JENIS_KAS.SO ? 'SO ' : 'PO ') + no + ' tidak ditemukan.');
+  var hariIni = tglStr_(new Date()), pb = petaBayar_(jenis)[no];
+  var jalan = [], idSet = {}; x.ids.forEach(function (id) { idSet[id] = 1; });
+  if (jenis === JENIS_KAS.SO) {
+    var grup = {};
+    baca_(SHEET.PENGIRIMAN).forEach(function (r) {
+      if (!idSet[r.ID_SO] || r.Jenis !== JENIS_PENGIRIMAN.KELUAR || r.Status === STATUS_TRANSFER.DIBATALKAN) return;
+      var k = String(r.Tanggal) + '|' + String(r.No_Surat_Jalan || '');
+      var g = grup[k] || (grup[k] = { tanggal: r.Tanggal, nomor: r.No_Surat_Jalan || '', kg: 0, foto: '', oleh: r.Nama_Pencatat || '' });
+      g.kg += angka_(r.Qty_Kg); if (r.Foto_URL && !g.foto) g.foto = r.Foto_URL;
+    });
+    jalan = Object.keys(grup).sort().map(function (k) { grup[k].kg = bulat_(grup[k].kg, 3); return grup[k]; });
+  } else {
+    var grupP = {};
+    baca_(SHEET.PENERIMAAN).forEach(function (r) {
+      if (!idSet[r.ID_PO] || r.Jenis !== JENIS_PENERIMAAN.MASUK || r.Status === STATUS_TRANSFER.DIBATALKAN) return;
+      var k = String(r.Tanggal) + '|' + String(r.No_Surat_Jalan || '');
+      var g = grupP[k] || (grupP[k] = { tanggal: r.Tanggal, nomor: r.No_Surat_Jalan || '', kg: 0, foto: '', oleh: r.Nama_Pencatat || '' });
+      g.kg += angka_(r.Qty_Kg); if (r.Foto_URL && !g.foto) g.foto = r.Foto_URL;
+    });
+    jalan = Object.keys(grupP).sort().map(function (k) { grupP[k].kg = bulat_(grupP[k].kg, 3); return grupP[k]; });
+  }
+  var bayar = (pb ? pb.baris : []).map(ringkasKas_).sort(function (a, b) { return String(a.tanggal).localeCompare(String(b.tanggal)) || String(a.id).localeCompare(String(b.id)); });
+  /* pembayaran yang dibatalkan tetap terlihat di perjalanan (dicoret, dengan alasannya) — jejaknya tidak hilang */
+  var bayarBatal = baca_(SHEET.KAS).filter(function (r) { return r.Jenis === jenis && String(r.Ref || '') === no && r.Status === STATUS_KAS.DIBATALKAN; }).map(ringkasKas_);
+  var selesai = x.aktif && x.kg > 0 && x.kgJalan + 0.0005 >= x.kg;
+  return { jenis: jenis, no: no, pihak: x.pihak, tanggal: x.tanggal, pembuat: x.pembuat, rencana: x.rencana, topHari: x.topHari, topDari: x.topDari,
+           kg: x.kg, kgJalan: x.kgJalan, aktif: x.aktif,
+           statusJalan: !x.aktif ? 'DIBATALKAN' : selesai ? 'SELESAI' : x.kgJalan > 0 ? 'SEBAGIAN' : 'BELUM',
+           lewatRencana: x.aktif && !selesai && !!x.rencana && x.rencana < hariIni,
+           bayar: infoBayar_(x, pb, hariIni), pembayaran: bayar, pembayaranBatal: bayarBatal, jalan: jalan, bisaBayar: bolehKeuangan_(u), hariIni: hariIni };
+}
+
+/* ================= laporan keuangan ================= */
+
+function rentangKas_(p) {
+  p = p || {};
+  var hariIni = tglStr_(new Date());
+  var dari = /^\d{4}-\d{2}-\d{2}$/.test(String(p.dari || '')) ? String(p.dari) : hariIni.slice(0, 8) + '01';
+  var sampai = /^\d{4}-\d{2}-\d{2}$/.test(String(p.sampai || '')) ? String(p.sampai) : hariIni;
+  if (dari > sampai) throw new Error('Tanggal "dari" harus sebelum tanggal "sampai".');
+  return { dari: dari, sampai: sampai };
+}
+/** Piutang (SO) / hutang (PO) per pihak: dokumen yang barangnya sudah jalan tapi belum lunas + cicilannya; uang muka terpisah. */
+function dataTagihan_(jenis) {
+  var dok = petaDokKas_(jenis), pb = petaBayar_(jenis), hariIni = tglStr_(new Date());
+  var perPihak = {}, muka = [], total = 0, lewat = 0, totalMuka = 0;
+  Object.keys(dok).sort().forEach(function (no) {
+    var x = dok[no]; if (!x.aktif) return;
+    var info = infoBayar_(x, pb[no], hariIni);
+    if (info.uangMuka > 0) { muka.push({ no: no, pihak: x.pihak, tanggal: x.tanggal, nilai: x.nilai, dibayar: info.dibayar, uangMuka: info.uangMuka }); totalMuka += info.uangMuka; }
+    if (!(info.tagihan > 0)) return;
+    var g = perPihak[x.pihak] || (perPihak[x.pihak] = { pihak: x.pihak, dok: [], total: 0, lewat: 0 });
+    g.dok.push({ no: no, tanggal: x.tanggal, kg: x.kgJalan, nilai: x.nilaiJalan, topHari: x.topHari, jatuhTempo: x.jatuhTempo, lewatTempo: info.lewatTempo, sisa: info.tagihan,
+                 cicilan: (pb[no] ? pb[no].baris : []).map(function (r) { return { tanggal: r.Tanggal, jumlah: angka_(r.Jumlah), metode: r.Metode, saldoAwal: r.Metode === METODE_SALDO_AWAL }; })
+                   .sort(function (a, b) { return String(a.tanggal).localeCompare(String(b.tanggal)); }) });
+    g.total += info.tagihan; total += info.tagihan;
+    if (info.lewatTempo) { g.lewat += info.tagihan; lewat += info.tagihan; }
+  });
+  var grup = Object.keys(perPihak).map(function (k) { return perPihak[k]; }).sort(function (a, b) { return b.total - a.total; });
+  return { grup: grup, total: bulat_(total, 0), lewat: bulat_(lewat, 0), uangMuka: muka, totalUangMuka: bulat_(totalMuka, 0), per: hariIni };
+}
+/** Arus kas dalam rentang: semua baris Kas aktif (tanpa saldo awal), urut tanggal, + rincian per kategori. */
+function dataArusKas_(dari, sampai) {
+  var baris = [], masuk = 0, keluar = 0, rinci = {};
+  baca_(SHEET.KAS).forEach(function (r) {
+    if (r.Status === STATUS_KAS.DIBATALKAN || r.Metode === METODE_SALDO_AWAL) return;
+    var tg = String(r.Tanggal || ''); if (tg < dari || tg > sampai) return;
+    var j = angka_(r.Jumlah), kelompok = r.Jenis === JENIS_KAS.SO ? 'Pembayaran dari customer (SO)' : r.Jenis === JENIS_KAS.PO ? 'Pembayaran ke supplier (PO)' : String(r.Kategori || 'Lain-lain');
+    baris.push({ tanggal: tg, arah: r.Arah, jenis: r.Jenis, ref: r.Ref || '', pihak: r.Pihak || '', kelompok: kelompok, jumlah: j, metode: r.Metode || '', keterangan: r.Keterangan || '', id: r.ID });
+    if (r.Arah === ARAH_KAS.MASUK) masuk += j; else keluar += j;
+    var k = r.Arah + '|' + kelompok; rinci[k] = (rinci[k] || 0) + j;
+  });
+  baris.sort(function (a, b) { return a.tanggal.localeCompare(b.tanggal) || String(a.id).localeCompare(String(b.id)); });
+  var rincian = Object.keys(rinci).map(function (k) { var s = k.split('|'); return { arah: s[0], kelompok: s.slice(1).join('|'), jumlah: bulat_(rinci[k], 0) }; })
+    .sort(function (a, b) { return a.arah === b.arah ? b.jumlah - a.jumlah : (a.arah === ARAH_KAS.MASUK ? -1 : 1); });
+  return { dari: dari, sampai: sampai, baris: baris, masuk: bulat_(masuk, 0), keluar: bulat_(keluar, 0), bersih: bulat_(masuk - keluar, 0), rincian: rincian };
+}
+/**
+ * p = { jenis:'PIUTANG'|'HUTANG'|'KAS'|'BAYAR_MASUK'|'BAYAR_KELUAR', dari, sampai }
+ * PIUTANG / HUTANG = posisi hari ini; KAS = arus kas dalam rentang; BAYAR_MASUK / BAYAR_KELUAR = pembayaran SO / PO yang sudah diterima / dibayar dalam rentang.
+ */
+function laporanKeuangan(ident, p) {
+  var u = penggunaSaatIni_(ident);
+  wajibKeuangan_(u);
+  return susunLaporanKeuangan_(p);
+}
+function susunLaporanKeuangan_(p) {
+  p = p || {};
+  var jenis = String(p.jenis || 'PIUTANG').toUpperCase();
+  if (jenis === 'PIUTANG' || jenis === 'HUTANG') {
+    var d = dataTagihan_(jenis === 'PIUTANG' ? JENIS_KAS.SO : JENIS_KAS.PO); d.jenis = jenis; return d;
+  }
+  var rt = rentangKas_(p);
+  if (jenis === 'KAS') { var k = dataArusKas_(rt.dari, rt.sampai); k.jenis = jenis; return k; }
+  if (jenis === 'BAYAR_MASUK' || jenis === 'BAYAR_KELUAR') {
+    var jk = jenis === 'BAYAR_MASUK' ? JENIS_KAS.SO : JENIS_KAS.PO, total = 0;
+    var rows = baca_(SHEET.KAS).filter(function (r) {
+      return r.Jenis === jk && r.Status !== STATUS_KAS.DIBATALKAN && r.Metode !== METODE_SALDO_AWAL && String(r.Tanggal) >= rt.dari && String(r.Tanggal) <= rt.sampai;
+    }).map(function (r) { total += angka_(r.Jumlah); return { tanggal: r.Tanggal, ref: r.Ref, pihak: r.Pihak, jumlah: angka_(r.Jumlah), metode: r.Metode, keterangan: r.Keterangan || '' }; })
+      .sort(function (a, b) { return String(a.tanggal).localeCompare(String(b.tanggal)); });
+    return { jenis: jenis, dari: rt.dari, sampai: rt.sampai, baris: rows, total: bulat_(total, 0) };
+  }
+  throw new Error('Jenis laporan tidak dikenal: ' + jenis);
+}
+/** Simpan laporan sebagai dokumen ber-token (halaman cetak / PDF di /dok/<token>, bisa dikirim lewat WA). Laporan lama jenis yang sama tidak diganti. */
+function buatLaporanKeuangan(p, ident) {
+  var u = penggunaSaatIni_(ident);
+  wajibKeuangan_(u);
+  var data = susunLaporanKeuangan_(p);
+  var judul = { PIUTANG: 'LAPORAN PIUTANG', HUTANG: 'LAPORAN HUTANG', KAS: 'LAPORAN ARUS KAS', BAYAR_MASUK: 'PEMBAYARAN DITERIMA', BAYAR_KELUAR: 'PEMBAYARAN KE SUPPLIER' }[data.jenis];
+  var hariIni = tglStr_(new Date());
+  var lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  lupakanMemo_(SHEET.DOKUMEN);
+  try {
+    var id = buatId_('LAP'), token = tokenDokumen_();
+    var nomor = 'LAP/' + data.jenis + '/' + hariIni.replace(/-/g, '') + '/' + id.slice(-3);
+    var snap = { jenis: 'LAPORAN', laporan: data.jenis, judul: judul, nomor: nomor, tanggal: hariIni, perusahaan: infoPerusahaan_(), data: data,
+                 dibuatOleh: u.nama, waktu: Utilities.formatDate(new Date(), APP.zona, 'yyyy-MM-dd HH:mm') };
+    tambah_(SHEET.DOKUMEN, { ID: id, Jenis: 'LAPORAN', Nomor: nomor, Ref: data.jenis, Tanggal: hariIni, Waktu: new Date(), Dibuat_Oleh: penandaPencatat_(u), Nama_Pembuat: u.nama,
+                             Token: token, Data_JSON: JSON.stringify(snap), Status: 'AKTIF', Log_Edit: '' });
+    catatLog_('LAPORAN_KEUANGAN', id, nomor);
+    return { ok: true, id: id, nomor: nomor, token: token, judul: judul };
+  } finally { lock.releaseLock(); }
+}
+
+/* ================= saldo awal (sekali, saat fitur mulai dipakai) ================= */
+
+/**
+ * Tandai lunas semua SO / PO bertanggal ≤ p.sampai yang masih punya sisa — kecuali nomor di p.kecuali.
+ * Dicatat sebagai baris Kas ber-metode SALDO_AWAL (tidak ikut arus kas). Hanya lewat rute admin; p.coba = true hanya menghitung.
+ */
+function saldoAwalKas(p) {
+  p = p || {};
+  var sampai = String(p.sampai || '');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(sampai)) throw new Error('p.sampai (YYYY-MM-DD) wajib.');
+  var kecuali = {}; (p.kecuali || []).forEach(function (n) { kecuali[String(n)] = 1; });
+  var hasil = { SO: { n: 0, jumlah: 0 }, PO: { n: 0, jumlah: 0 }, coba: !!p.coba, penuh: !!p.penuh };
+  lupakanMemo_();
+  [JENIS_KAS.SO, JENIS_KAS.PO].forEach(function (jenis) {
+    if (p.jenis && p.jenis !== jenis) return;
+    var dok = petaDokKas_(jenis), pb = petaBayar_(jenis), hariIni = tglStr_(new Date());
+    Object.keys(dok).sort().forEach(function (no) {
+      var x = dok[no];
+      if (!x.aktif || kecuali[no] || String(x.tanggal) > sampai) return;
+      var info = infoBayar_(x, pb[no], hariIni);
+      /* bawaan: hanya barang yang SUDAH dikirim / diterima yang dianggap lunas (sisa SO / PO yang belum jalan tetap "belum dibayar",
+         supaya tidak muncul uang muka palsu); p.penuh = seluruh nilai dokumen */
+      var jumlah = p.penuh ? info.sisa : info.tagihan;
+      if (!(jumlah > 0)) return;
+      hasil[jenis].n++; hasil[jenis].jumlah += jumlah;
+      if (p.coba) return;
+      tambah_(SHEET.KAS, { ID: buatId_('KAS'), Waktu: new Date(), Tanggal: sampai, Arah: jenis === JENIS_KAS.SO ? ARAH_KAS.MASUK : ARAH_KAS.KELUAR, Jenis: jenis, Ref: no, Pihak: x.pihak,
+                           Kategori: '', Jumlah: jumlah, Metode: METODE_SALDO_AWAL, Keterangan: 'Saldo awal: dianggap lunas per ' + sampai, Foto_URL: '', Foto_ID: '',
+                           Status: STATUS_KAS.AKTIF, Dicatat_Oleh: 'sistem', Nama_Pencatat: 'Saldo awal', Catatan_Tinjau: '', Log_Edit: '' });
+    });
+  });
+  if (!p.coba) catatLog_('KAS_SALDO_AWAL', sampai, 'SO ' + hasil.SO.n + ' (' + hasil.SO.jumlah + ') · PO ' + hasil.PO.n + ' (' + hasil.PO.jumlah + ')');
+  return hasil;
+}
+
   return {
     fns: globalThis,
-    atur: function (o) { if ('APP' in o) APP = o.APP; if ('SHEET' in o) SHEET = o.SHEET; if ('HEADER' in o) HEADER = o.HEADER; if ('JENIS_PENERIMAAN' in o) JENIS_PENERIMAAN = o.JENIS_PENERIMAAN; if ('JENIS_PENGIRIMAN' in o) JENIS_PENGIRIMAN = o.JENIS_PENGIRIMAN; if ('STATUS_TRANSFER' in o) STATUS_TRANSFER = o.STATUS_TRANSFER; if ('MESIN' in o) MESIN = o.MESIN; if ('JENIS_SHIFT' in o) JENIS_SHIFT = o.JENIS_SHIFT; if ('STATUS_SHIFT' in o) STATUS_SHIFT = o.STATUS_SHIFT; if ('STATUS_TUTUP' in o) STATUS_TUTUP = o.STATUS_TUTUP; if ('DAFTAR_SHIFT' in o) DAFTAR_SHIFT = o.DAFTAR_SHIFT; if ('JAM_SHIFT' in o) JAM_SHIFT = o.JAM_SHIFT; if ('STATUS_OPNAME_PROD' in o) STATUS_OPNAME_PROD = o.STATUS_OPNAME_PROD; if ('STATUS_DAUR' in o) STATUS_DAUR = o.STATUS_DAUR; if ('JENIS_DAUR_DETAIL' in o) JENIS_DAUR_DETAIL = o.JENIS_DAUR_DETAIL; if ('JENIS_PERMINTAAN' in o) JENIS_PERMINTAAN = o.JENIS_PERMINTAAN; if ('STATUS_PERMINTAAN' in o) STATUS_PERMINTAAN = o.STATUS_PERMINTAAN; if ('MAKS_MUNDUR_HARI' in o) MAKS_MUNDUR_HARI = o.MAKS_MUNDUR_HARI; if ('STATUS_PO' in o) STATUS_PO = o.STATUS_PO; if ('STATUS_INVOICE' in o) STATUS_INVOICE = o.STATUS_INVOICE; if ('STATUS_SO' in o) STATUS_SO = o.STATUS_SO; if ('KATEGORI_ITEM' in o) KATEGORI_ITEM = o.KATEGORI_ITEM; if ('KUALITAS' in o) KUALITAS = o.KUALITAS; if ('NAMA_KUALITAS' in o) NAMA_KUALITAS = o.NAMA_KUALITAS; if ('PERAN' in o) PERAN = o.PERAN; if ('MODUL' in o) MODUL = o.MODUL; if ('DAFTAR_MODUL' in o) DAFTAR_MODUL = o.DAFTAR_MODUL; if ('NAMA_MODUL' in o) NAMA_MODUL = o.NAMA_MODUL; if ('LOKASI' in o) LOKASI = o.LOKASI; if ('DEFAULT_SUSUT_CHASSEN_PERSEN' in o) DEFAULT_SUSUT_CHASSEN_PERSEN = o.DEFAULT_SUSUT_CHASSEN_PERSEN; if ('DEFAULT_TOLERANSI_CHASSEN_PERSEN' in o) DEFAULT_TOLERANSI_CHASSEN_PERSEN = o.DEFAULT_TOLERANSI_CHASSEN_PERSEN; if ('DUMMY_ITEM' in o) DUMMY_ITEM = o.DUMMY_ITEM; if ('DUMMY_SUPPLIER' in o) DUMMY_SUPPLIER = o.DUMMY_SUPPLIER; if ('DUMMY_CUSTOMER' in o) DUMMY_CUSTOMER = o.DUMMY_CUSTOMER; if ('DUMMY_PENGGUNA' in o) DUMMY_PENGGUNA = o.DUMMY_PENGGUNA; if ('DEFAULT_SETTING' in o) DEFAULT_SETTING = o.DEFAULT_SETTING; if ('RPC_WL' in o) RPC_WL = o.RPC_WL; if ('KOLOM_TANGGAL_' in o) KOLOM_TANGGAL_ = o.KOLOM_TANGGAL_; if ('MEMO_BACA_' in o) MEMO_BACA_ = o.MEMO_BACA_; if ('BATCH_DICOBA_' in o) BATCH_DICOBA_ = o.BATCH_DICOBA_; if ('KOLOM_WAKTU_' in o) KOLOM_WAKTU_ = o.KOLOM_WAKTU_; if ('SERIAL_EPOCH_' in o) SERIAL_EPOCH_ = o.SERIAL_EPOCH_; if ('ID_URUT_' in o) ID_URUT_ = o.ID_URUT_; if ('JENIS_RIWAYAT' in o) JENIS_RIWAYAT = o.JENIS_RIWAYAT; if ('BATAS_EDIT_STAF_JAM_' in o) BATAS_EDIT_STAF_JAM_ = o.BATAS_EDIT_STAF_JAM_; if ('PRIORITAS_EV_' in o) PRIORITAS_EV_ = o.PRIORITAS_EV_; if ('NAMA_FOLDER_BACKUP_' in o) NAMA_FOLDER_BACKUP_ = o.NAMA_FOLDER_BACKUP_; if ('SIMPAN_BACKUP_' in o) SIMPAN_BACKUP_ = o.SIMPAN_BACKUP_; if ('KUNCI_PERUSAHAAN_' in o) KUNCI_PERUSAHAAN_ = o.KUNCI_PERUSAHAAN_; if ('JENIS_KIRIMAN' in o) JENIS_KIRIMAN = o.JENIS_KIRIMAN; if ('STATUS_KIRIMAN' in o) STATUS_KIRIMAN = o.STATUS_KIRIMAN; if ('MAKS_RENCANA_HARI' in o) MAKS_RENCANA_HARI = o.MAKS_RENCANA_HARI; if ('HARI_BELUM_FOTO' in o) HARI_BELUM_FOTO = o.HARI_BELUM_FOTO; },
-    vars: function () { return { APP: APP, SHEET: SHEET, HEADER: HEADER, JENIS_PENERIMAAN: JENIS_PENERIMAAN, JENIS_PENGIRIMAN: JENIS_PENGIRIMAN, STATUS_TRANSFER: STATUS_TRANSFER, MESIN: MESIN, JENIS_SHIFT: JENIS_SHIFT, STATUS_SHIFT: STATUS_SHIFT, STATUS_TUTUP: STATUS_TUTUP, DAFTAR_SHIFT: DAFTAR_SHIFT, JAM_SHIFT: JAM_SHIFT, STATUS_OPNAME_PROD: STATUS_OPNAME_PROD, STATUS_DAUR: STATUS_DAUR, JENIS_DAUR_DETAIL: JENIS_DAUR_DETAIL, JENIS_PERMINTAAN: JENIS_PERMINTAAN, STATUS_PERMINTAAN: STATUS_PERMINTAAN, MAKS_MUNDUR_HARI: MAKS_MUNDUR_HARI, STATUS_PO: STATUS_PO, STATUS_INVOICE: STATUS_INVOICE, STATUS_SO: STATUS_SO, KATEGORI_ITEM: KATEGORI_ITEM, KUALITAS: KUALITAS, NAMA_KUALITAS: NAMA_KUALITAS, PERAN: PERAN, MODUL: MODUL, DAFTAR_MODUL: DAFTAR_MODUL, NAMA_MODUL: NAMA_MODUL, LOKASI: LOKASI, DEFAULT_SUSUT_CHASSEN_PERSEN: DEFAULT_SUSUT_CHASSEN_PERSEN, DEFAULT_TOLERANSI_CHASSEN_PERSEN: DEFAULT_TOLERANSI_CHASSEN_PERSEN, DUMMY_ITEM: DUMMY_ITEM, DUMMY_SUPPLIER: DUMMY_SUPPLIER, DUMMY_CUSTOMER: DUMMY_CUSTOMER, DUMMY_PENGGUNA: DUMMY_PENGGUNA, DEFAULT_SETTING: DEFAULT_SETTING, RPC_WL: RPC_WL, KOLOM_TANGGAL_: KOLOM_TANGGAL_, MEMO_BACA_: MEMO_BACA_, BATCH_DICOBA_: BATCH_DICOBA_, KOLOM_WAKTU_: KOLOM_WAKTU_, SERIAL_EPOCH_: SERIAL_EPOCH_, ID_URUT_: ID_URUT_, JENIS_RIWAYAT: JENIS_RIWAYAT, BATAS_EDIT_STAF_JAM_: BATAS_EDIT_STAF_JAM_, PRIORITAS_EV_: PRIORITAS_EV_, NAMA_FOLDER_BACKUP_: NAMA_FOLDER_BACKUP_, SIMPAN_BACKUP_: SIMPAN_BACKUP_, KUNCI_PERUSAHAAN_: KUNCI_PERUSAHAAN_, JENIS_KIRIMAN: JENIS_KIRIMAN, STATUS_KIRIMAN: STATUS_KIRIMAN, MAKS_RENCANA_HARI: MAKS_RENCANA_HARI, HARI_BELUM_FOTO: HARI_BELUM_FOTO }; }
+    atur: function (o) { if ('APP' in o) APP = o.APP; if ('SHEET' in o) SHEET = o.SHEET; if ('HEADER' in o) HEADER = o.HEADER; if ('JENIS_PENERIMAAN' in o) JENIS_PENERIMAAN = o.JENIS_PENERIMAAN; if ('JENIS_PENGIRIMAN' in o) JENIS_PENGIRIMAN = o.JENIS_PENGIRIMAN; if ('STATUS_TRANSFER' in o) STATUS_TRANSFER = o.STATUS_TRANSFER; if ('MESIN' in o) MESIN = o.MESIN; if ('JENIS_SHIFT' in o) JENIS_SHIFT = o.JENIS_SHIFT; if ('STATUS_SHIFT' in o) STATUS_SHIFT = o.STATUS_SHIFT; if ('STATUS_TUTUP' in o) STATUS_TUTUP = o.STATUS_TUTUP; if ('DAFTAR_SHIFT' in o) DAFTAR_SHIFT = o.DAFTAR_SHIFT; if ('JAM_SHIFT' in o) JAM_SHIFT = o.JAM_SHIFT; if ('STATUS_OPNAME_PROD' in o) STATUS_OPNAME_PROD = o.STATUS_OPNAME_PROD; if ('STATUS_DAUR' in o) STATUS_DAUR = o.STATUS_DAUR; if ('JENIS_DAUR_DETAIL' in o) JENIS_DAUR_DETAIL = o.JENIS_DAUR_DETAIL; if ('JENIS_PERMINTAAN' in o) JENIS_PERMINTAAN = o.JENIS_PERMINTAAN; if ('STATUS_PERMINTAAN' in o) STATUS_PERMINTAAN = o.STATUS_PERMINTAAN; if ('MAKS_MUNDUR_HARI' in o) MAKS_MUNDUR_HARI = o.MAKS_MUNDUR_HARI; if ('STATUS_PO' in o) STATUS_PO = o.STATUS_PO; if ('STATUS_INVOICE' in o) STATUS_INVOICE = o.STATUS_INVOICE; if ('STATUS_SO' in o) STATUS_SO = o.STATUS_SO; if ('KATEGORI_ITEM' in o) KATEGORI_ITEM = o.KATEGORI_ITEM; if ('KUALITAS' in o) KUALITAS = o.KUALITAS; if ('NAMA_KUALITAS' in o) NAMA_KUALITAS = o.NAMA_KUALITAS; if ('PERAN' in o) PERAN = o.PERAN; if ('MODUL' in o) MODUL = o.MODUL; if ('DAFTAR_MODUL' in o) DAFTAR_MODUL = o.DAFTAR_MODUL; if ('NAMA_MODUL' in o) NAMA_MODUL = o.NAMA_MODUL; if ('LOKASI' in o) LOKASI = o.LOKASI; if ('DEFAULT_SUSUT_CHASSEN_PERSEN' in o) DEFAULT_SUSUT_CHASSEN_PERSEN = o.DEFAULT_SUSUT_CHASSEN_PERSEN; if ('DEFAULT_TOLERANSI_CHASSEN_PERSEN' in o) DEFAULT_TOLERANSI_CHASSEN_PERSEN = o.DEFAULT_TOLERANSI_CHASSEN_PERSEN; if ('DUMMY_ITEM' in o) DUMMY_ITEM = o.DUMMY_ITEM; if ('DUMMY_SUPPLIER' in o) DUMMY_SUPPLIER = o.DUMMY_SUPPLIER; if ('DUMMY_CUSTOMER' in o) DUMMY_CUSTOMER = o.DUMMY_CUSTOMER; if ('DUMMY_PENGGUNA' in o) DUMMY_PENGGUNA = o.DUMMY_PENGGUNA; if ('DEFAULT_SETTING' in o) DEFAULT_SETTING = o.DEFAULT_SETTING; if ('RPC_WL' in o) RPC_WL = o.RPC_WL; if ('KOLOM_TANGGAL_' in o) KOLOM_TANGGAL_ = o.KOLOM_TANGGAL_; if ('MEMO_BACA_' in o) MEMO_BACA_ = o.MEMO_BACA_; if ('BATCH_DICOBA_' in o) BATCH_DICOBA_ = o.BATCH_DICOBA_; if ('KOLOM_WAKTU_' in o) KOLOM_WAKTU_ = o.KOLOM_WAKTU_; if ('SERIAL_EPOCH_' in o) SERIAL_EPOCH_ = o.SERIAL_EPOCH_; if ('ID_URUT_' in o) ID_URUT_ = o.ID_URUT_; if ('JENIS_RIWAYAT' in o) JENIS_RIWAYAT = o.JENIS_RIWAYAT; if ('BATAS_EDIT_STAF_JAM_' in o) BATAS_EDIT_STAF_JAM_ = o.BATAS_EDIT_STAF_JAM_; if ('PRIORITAS_EV_' in o) PRIORITAS_EV_ = o.PRIORITAS_EV_; if ('NAMA_FOLDER_BACKUP_' in o) NAMA_FOLDER_BACKUP_ = o.NAMA_FOLDER_BACKUP_; if ('SIMPAN_BACKUP_' in o) SIMPAN_BACKUP_ = o.SIMPAN_BACKUP_; if ('KUNCI_PERUSAHAAN_' in o) KUNCI_PERUSAHAAN_ = o.KUNCI_PERUSAHAAN_; if ('JENIS_KIRIMAN' in o) JENIS_KIRIMAN = o.JENIS_KIRIMAN; if ('STATUS_KIRIMAN' in o) STATUS_KIRIMAN = o.STATUS_KIRIMAN; if ('MAKS_RENCANA_HARI' in o) MAKS_RENCANA_HARI = o.MAKS_RENCANA_HARI; if ('HARI_BELUM_FOTO' in o) HARI_BELUM_FOTO = o.HARI_BELUM_FOTO; if ('ARAH_KAS' in o) ARAH_KAS = o.ARAH_KAS; if ('JENIS_KAS' in o) JENIS_KAS = o.JENIS_KAS; if ('STATUS_KAS' in o) STATUS_KAS = o.STATUS_KAS; if ('METODE_KAS' in o) METODE_KAS = o.METODE_KAS; if ('METODE_SALDO_AWAL' in o) METODE_SALDO_AWAL = o.METODE_SALDO_AWAL; if ('KAS_MUNDUR_HARI' in o) KAS_MUNDUR_HARI = o.KAS_MUNDUR_HARI; },
+    vars: function () { return { APP: APP, SHEET: SHEET, HEADER: HEADER, JENIS_PENERIMAAN: JENIS_PENERIMAAN, JENIS_PENGIRIMAN: JENIS_PENGIRIMAN, STATUS_TRANSFER: STATUS_TRANSFER, MESIN: MESIN, JENIS_SHIFT: JENIS_SHIFT, STATUS_SHIFT: STATUS_SHIFT, STATUS_TUTUP: STATUS_TUTUP, DAFTAR_SHIFT: DAFTAR_SHIFT, JAM_SHIFT: JAM_SHIFT, STATUS_OPNAME_PROD: STATUS_OPNAME_PROD, STATUS_DAUR: STATUS_DAUR, JENIS_DAUR_DETAIL: JENIS_DAUR_DETAIL, JENIS_PERMINTAAN: JENIS_PERMINTAAN, STATUS_PERMINTAAN: STATUS_PERMINTAAN, MAKS_MUNDUR_HARI: MAKS_MUNDUR_HARI, STATUS_PO: STATUS_PO, STATUS_INVOICE: STATUS_INVOICE, STATUS_SO: STATUS_SO, KATEGORI_ITEM: KATEGORI_ITEM, KUALITAS: KUALITAS, NAMA_KUALITAS: NAMA_KUALITAS, PERAN: PERAN, MODUL: MODUL, DAFTAR_MODUL: DAFTAR_MODUL, NAMA_MODUL: NAMA_MODUL, LOKASI: LOKASI, DEFAULT_SUSUT_CHASSEN_PERSEN: DEFAULT_SUSUT_CHASSEN_PERSEN, DEFAULT_TOLERANSI_CHASSEN_PERSEN: DEFAULT_TOLERANSI_CHASSEN_PERSEN, DUMMY_ITEM: DUMMY_ITEM, DUMMY_SUPPLIER: DUMMY_SUPPLIER, DUMMY_CUSTOMER: DUMMY_CUSTOMER, DUMMY_PENGGUNA: DUMMY_PENGGUNA, DEFAULT_SETTING: DEFAULT_SETTING, RPC_WL: RPC_WL, KOLOM_TANGGAL_: KOLOM_TANGGAL_, MEMO_BACA_: MEMO_BACA_, BATCH_DICOBA_: BATCH_DICOBA_, KOLOM_WAKTU_: KOLOM_WAKTU_, SERIAL_EPOCH_: SERIAL_EPOCH_, ID_URUT_: ID_URUT_, JENIS_RIWAYAT: JENIS_RIWAYAT, BATAS_EDIT_STAF_JAM_: BATAS_EDIT_STAF_JAM_, PRIORITAS_EV_: PRIORITAS_EV_, NAMA_FOLDER_BACKUP_: NAMA_FOLDER_BACKUP_, SIMPAN_BACKUP_: SIMPAN_BACKUP_, KUNCI_PERUSAHAAN_: KUNCI_PERUSAHAAN_, JENIS_KIRIMAN: JENIS_KIRIMAN, STATUS_KIRIMAN: STATUS_KIRIMAN, MAKS_RENCANA_HARI: MAKS_RENCANA_HARI, HARI_BELUM_FOTO: HARI_BELUM_FOTO, ARAH_KAS: ARAH_KAS, JENIS_KAS: JENIS_KAS, STATUS_KAS: STATUS_KAS, METODE_KAS: METODE_KAS, METODE_SALDO_AWAL: METODE_SALDO_AWAL, KAS_MUNDUR_HARI: KAS_MUNDUR_HARI }; }
   };
 }

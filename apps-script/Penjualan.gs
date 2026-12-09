@@ -252,11 +252,14 @@ function daftarSo(ident, status, hari) {
   var lihatHarga = bolehLihatHpp_(u);
   var batas = new Date(); batas.setDate(batas.getDate() - (hari || 90));
   var pj = petaDijadwalkanSo_(), pk = kirimanPerSo_();   // v13: kg dijadwalkan per baris + DO per nomor SO
+  var byr = petaInfoBayar_(u, JENIS_KAS.SO);              // v13.6: status bayar per nomor SO (null kalau tidak boleh lihat)
   return baca_(SHEET.SO).filter(function (r) {
+    var buka = r.Status === STATUS_SO.TERBUKA || r.Status === STATUS_SO.SEBAGIAN;
+    if (status === 'LENGKAP') return buka || new Date(r.Waktu) >= batas;   // v13.6: yang belum selesai (umur berapa pun) + semua dalam rentang hari
     if (status === 'SEMUA') return new Date(r.Waktu) >= batas;
-    if (!status) return r.Status === STATUS_SO.TERBUKA || r.Status === STATUS_SO.SEBAGIAN;
+    if (!status) return buka;
     return r.Status === status && new Date(r.Waktu) >= batas;
-  }).map(function (r) { var o = ringkasSo_(r, lihatHarga, pj); o.kiriman = pk[o.noSo] || []; return o; }).reverse();
+  }).map(function (r) { var o = ringkasSo_(r, lihatHarga, pj); o.kiriman = pk[o.noSo] || []; if (byr && byr[o.noSo]) o.bayar = byr[o.noSo]; return o; }).reverse();
 }
 
 /** Untuk form pengiriman (staf): baris SO yang masih harus dikirim, TANPA harga. */
