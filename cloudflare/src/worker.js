@@ -137,7 +137,7 @@ export class IpcDb extends DurableObject {
       }
       if (path === '/admin/jalankan') {           // fungsi pemeliharaan yang di Apps Script dijalankan dari editor (resetUntukGoLive, seedUlangMaster, migrasiSkema)
         const b = JSON.parse(body || '{}');
-        const boleh = { resetUntukGoLive: 1, seedUlangMaster: 1, migrasiSkema: 1, setupSistem: 1, hitungUlangHpp: 1, hapusTransaksiSebelum: 1, gabungItem: 1 };
+        const boleh = { resetUntukGoLive: 1, seedUlangMaster: 1, migrasiSkema: 1, setupSistem: 1, hitungUlangHpp: 1, hapusTransaksiSebelum: 1, gabungItem: 1, saldoAwalKas: 1 };
         if (!boleh[b.fn]) throw new Error('Fungsi tidak diizinkan: ' + b.fn);
         let hasil = m.fns[b.fn].apply(null, b.args || []);
         if (b.fn === 'hapusTransaksiSebelum' || b.fn === 'resetUntukGoLive') hasil = Object.assign({}, hasil || {}, { foto: m.bersihkanFotoYatim() });
@@ -195,6 +195,7 @@ function halamanDokumen(d, unduh) {
   @media print{body{background:#fff}.bar{display:none}.sheet{box-shadow:none;margin:0;max-width:none;padding:0}@page{margin:14mm}}`;
   if (!d) return `<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Dokumen tidak ditemukan</title><style>${css}</style></head><body><div class="batal"><h2>Dokumen tidak ditemukan</h2><p>Link salah atau dokumen sudah dihapus.</p></div></body></html>`;
   if (d.dibatalkan) return `<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Dokumen dibatalkan</title><style>${css}</style></head><body><div class="batal"><h2>${esc(d.nomor)} sudah dibatalkan</h2><p>Minta dokumen yang baru ke pengirim.</p></div></body></html>`;
+  if (d.jenis === 'LAPORAN') return halamanLaporan(d, unduh, css);   // v13.6: laporan keuangan (piutang / hutang / arus kas / pembayaran)
   const inv = d.jenis === 'INVOICE', isSo = d.jenis === 'SO', isSj = d.jenis === 'SJ', judul = inv ? 'INVOICE' : isSo ? 'SALES ORDER' : isSj ? 'SURAT JALAN' : 'PURCHASE ORDER', per = d.perusahaan || {}, pihak = d.pihak || {};
   const dasarTop = d.topHari ? (d.topDari === 'DOKUMEN' ? (d.jenis === 'PO' ? 'dari tanggal PO' : 'dari tanggal SO') : (d.jenis === 'PO' ? 'dari tanggal barang diterima' : 'dari tanggal barang dikirim')) : '';
   const adaBal = (d.baris || []).some((b) => b.bal > 0), adaUkuran = (d.baris || []).some((b) => b.ukuran);
@@ -239,6 +240,82 @@ function unduhPdf(){
     .from(document.getElementById('lembar')).save()
     .then(function(){ b.disabled = false; b.textContent = '⬇ Download PDF'; })
     .catch(function(){ b.disabled = false; b.textContent = '⬇ Download PDF'; window.print(); });
+}
+${unduh ? "window.addEventListener('load', function(){ setTimeout(unduhPdf, 300); });" : ''}
+</script>
+</body></html>`;
+}
+
+/* ================= v13.6: halaman laporan keuangan (cetak / PDF) =================
+   Bentuknya mengikuti rekap yang selama ini dibuat manual: piutang per customer dengan cicilan berwarna merah,
+   arus kas sebagai tabel bernomor + rincian per kelompok. */
+function tglPendekId(s) {
+  if (!s) return '';
+  const d = new Date(String(s).slice(0, 10) + 'T00:00:00');
+  if (isNaN(d)) return String(s);
+  return d.toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: '2-digit' });
+}
+function angkaId(n) { return Math.round(Number(n) || 0).toLocaleString('id-ID'); }
+function halamanLaporan(d, unduh, css) {
+  const per = d.perusahaan || {}, x = d.data || {}, jenis = d.laporan;
+  const cssLap = `.lap h2{font-size:15px;margin:22px 0 6px;display:flex;justify-content:space-between;gap:12px;align-items:baseline}.lap h2 small{font-size:11.5px;font-weight:500;color:#6b7280}
+  .lap table{margin-bottom:6px;border:1px solid #9ca3af}.lap th,.lap td{border:1px solid #d1d5db;padding:6px 8px}.lap th{text-align:center}.lap td.c{text-align:center;white-space:nowrap}
+  .lap tr.cicil td{color:#b91c1c}.lap tfoot td{border-top:2px solid #111}.lap .blok{break-inside:avoid;page-break-inside:avoid}
+  .lap{min-width:756px}.ringkas{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:4px 0 8px}.ringkas>div{border:1px solid #e5e7eb;border-radius:8px;padding:10px 12px}.ringkas .k{font-size:11px;color:#6b7280;text-transform:uppercase;letter-spacing:.4px}.ringkas .v{font-size:16px;font-weight:700;font-variant-numeric:tabular-nums}
+  .ringkas .v.m{color:#b91c1c}`;
+  let sub = '', isi = '';
+  if (jenis === 'PIUTANG' || jenis === 'HUTANG') {
+    const piu = jenis === 'PIUTANG', pihak = piu ? 'customer' : 'supplier', noLabel = piu ? 'Nomor SO' : 'Nomor PO';
+    sub = 'Posisi per ' + tglId(x.per);
+    isi = `<div class="ringkas"><div><div class="k">Total ${piu ? 'piutang' : 'hutang'}</div><div class="v">${rp(x.total)}</div></div><div><div class="k">Sudah lewat jatuh tempo</div><div class="v${x.lewat > 0 ? ' m' : ''}">${rp(x.lewat)}</div></div><div><div class="k">Uang muka ${piu ? 'dari customer' : 'ke supplier'}</div><div class="v">${rp(x.totalUangMuka)}</div></div></div>` +
+      ((x.grup || []).length ? '' : `<p class="small">Tidak ada ${piu ? 'piutang' : 'hutang'}: semua barang yang sudah ${piu ? 'dikirim' : 'diterima'} sudah dibayar.</p>`) +
+      (x.grup || []).map((g) => `<div class="blok"><h2><span>${esc(g.pihak)}</span><small>${g.lewat > 0 ? 'lewat jatuh tempo ' + rp(g.lewat) : ''}</small></h2>
+        <table><thead><tr><th style="width:17%">Tanggal</th><th style="width:25%">${noLabel}</th><th>Keterangan</th><th class="n" style="width:22%">Jumlah (Rp)</th></tr></thead><tbody>` +
+        g.dok.map((k) => `<tr><td class="c">${esc(tglPendekId(k.tanggal))}</td><td>${esc(k.no)}</td><td>${kg(k.kg)} kg · ${k.topHari ? 'tempo ' + esc(k.topHari) + ' hari' + (k.jatuhTempo ? ', jatuh tempo ' + esc(tglPendekId(k.jatuhTempo)) : '') : 'tunai'}${k.lewatTempo ? ' · <b style="color:#b91c1c">LEWAT</b>' : ''}</td><td class="n">${angkaId(k.nilai)}</td></tr>` +
+          (k.cicilan || []).map((c) => `<tr class="cicil"><td class="c">${esc(tglPendekId(c.tanggal))}</td><td>${c.saldoAwal ? 'Saldo awal' : 'Pembayaran'} ${esc(k.no)}</td><td>${c.saldoAwal ? '' : esc(c.metode === 'TUNAI' ? 'tunai' : c.metode === 'GIRO' ? 'giro' : 'transfer')}</td><td class="n">(${angkaId(c.jumlah)})</td></tr>`).join('')).join('') +
+        `</tbody><tfoot><tr><td colspan="3" style="text-align:center">Total ${esc(g.pihak)}</td><td class="n">${rp(g.total)}</td></tr></tfoot></table></div>`).join('') +
+      ((x.uangMuka || []).length ? `<div class="blok"><h2><span>Uang muka ${piu ? 'dari customer' : 'ke supplier'}</span><small>sudah dibayar, barang belum ${piu ? 'dikirim' : 'diterima'}</small></h2>
+        <table><thead><tr><th style="width:17%">Tanggal</th><th style="width:25%">${noLabel}</th><th>${piu ? 'Customer' : 'Supplier'}</th><th class="n" style="width:22%">Uang muka (Rp)</th></tr></thead><tbody>` +
+        x.uangMuka.map((m) => `<tr><td class="c">${esc(tglPendekId(m.tanggal))}</td><td>${esc(m.no)}</td><td>${esc(m.pihak)}</td><td class="n">${angkaId(m.uangMuka)}</td></tr>`).join('') +
+        `</tbody><tfoot><tr><td colspan="3" style="text-align:center">Total uang muka</td><td class="n">${rp(x.totalUangMuka)}</td></tr></tfoot></table></div>` : '') +
+      `<p class="small">Piutang / hutang dihitung dari barang yang sudah ${piu ? 'dikirim' : 'diterima'} dikurangi pembayaran ${pihak} yang sudah dicatat.</p>`;
+  } else if (jenis === 'KAS') {
+    sub = tglId(x.dari) + ' sampai ' + tglId(x.sampai);
+    isi = `<div class="ringkas"><div><div class="k">Uang masuk</div><div class="v">${rp(x.masuk)}</div></div><div><div class="k">Uang keluar</div><div class="v">${rp(x.keluar)}</div></div><div><div class="k">Selisih</div><div class="v${x.bersih < 0 ? ' m' : ''}">${rp(x.bersih)}</div></div></div>
+      <table><thead><tr><th style="width:5%">No</th><th style="width:13%">Tanggal</th><th>Nama</th><th>Keterangan</th><th class="n" style="width:17%">Masuk (Rp)</th><th class="n" style="width:17%">Keluar (Rp)</th></tr></thead><tbody>` +
+      ((x.baris || []).length ? x.baris.map((b, i) => `<tr><td class="c">${i + 1}</td><td class="c">${esc(tglPendekId(b.tanggal))}</td><td>${esc(b.pihak || '-')}</td><td>${esc([b.ref, b.jenis === 'LAIN' ? b.kelompok : '', b.keterangan].filter(Boolean).join(' · '))}</td><td class="n">${b.arah === 'MASUK' ? angkaId(b.jumlah) : ''}</td><td class="n">${b.arah === 'KELUAR' ? angkaId(b.jumlah) : ''}</td></tr>`).join('') : '<tr><td colspan="6" class="c">Tidak ada catatan pada rentang ini.</td></tr>') +
+      `</tbody><tfoot><tr><td colspan="4" style="text-align:center">Total</td><td class="n">${rp(x.masuk)}</td><td class="n">${rp(x.keluar)}</td></tr></tfoot></table>
+      <div class="blok"><h2><span>Rincian</span></h2><table><tbody>` +
+      (x.rincian || []).map((r, i) => `<tr><td class="c" style="width:5%">${i + 1}</td><td>${esc(r.kelompok)}</td><td class="c" style="width:14%">${r.arah === 'MASUK' ? 'masuk' : 'keluar'}</td><td class="n" style="width:24%">${rp(r.jumlah)}</td></tr>`).join('') +
+      `</tbody></table></div><p class="small">Berisi pembayaran SO dan PO yang dicatat, ditambah pendapatan dan pengeluaran lain. Saldo awal tidak dihitung.</p>`;
+  } else {
+    const masuk = jenis === 'BAYAR_MASUK';
+    sub = tglId(x.dari) + ' sampai ' + tglId(x.sampai);
+    isi = `<table><thead><tr><th style="width:5%">No</th><th style="width:13%">Tanggal</th><th style="width:20%">${masuk ? 'Nomor SO' : 'Nomor PO'}</th><th>${masuk ? 'Customer' : 'Supplier'}</th><th>Keterangan</th><th class="n" style="width:19%">Jumlah (Rp)</th></tr></thead><tbody>` +
+      ((x.baris || []).length ? x.baris.map((b, i) => `<tr><td class="c">${i + 1}</td><td class="c">${esc(tglPendekId(b.tanggal))}</td><td>${esc(b.ref)}</td><td>${esc(b.pihak)}</td><td>${esc([b.metode === 'TUNAI' ? 'tunai' : b.metode === 'GIRO' ? 'giro' : 'transfer', b.keterangan].filter(Boolean).join(' · '))}</td><td class="n">${angkaId(b.jumlah)}</td></tr>`).join('') : '<tr><td colspan="6" class="c">Tidak ada pembayaran pada rentang ini.</td></tr>') +
+      `</tbody><tfoot><tr><td colspan="5" style="text-align:center">Total</td><td class="n">${rp(x.total)}</td></tr></tfoot></table>`;
+  }
+  return `<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=820"><title>${esc(d.judul)} — ${esc(per.nama || '')}</title><style>${css}${cssLap}</style></head><body>
+<div class="bar"><b>${esc(d.judul)}</b><button id="btnPdf" onclick="unduhPdf()">Download PDF</button><button class="sec" onclick="window.print()">Cetak</button></div>
+<div class="sheet lap" id="lembar">
+  <div class="kop"><div><h1>${esc(per.nama || 'H-Plast')}</h1><div class="p">${esc([per.alamat, per.telp, per.email].filter(Boolean).join('\n'))}</div></div>
+    <div style="text-align:right"><div style="font-size:19px;font-weight:800;color:#0f766e">${esc(d.judul)}</div><div class="small">${esc(sub)}</div></div></div>
+  ${isi}
+  <div class="small" style="margin-top:20px">${esc(d.nomor)} · dibuat ${esc(d.waktu || '')} oleh ${esc(d.dibuatOleh || '')}</div>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+<script>
+var NAMA_PDF = ${JSON.stringify((d.judul + ' ' + (jenis === 'PIUTANG' || jenis === 'HUTANG' ? x.per : x.dari + '_' + x.sampai)).replace(/[^A-Za-z0-9 _-]+/g, '-').replace(/\s+/g, '_') + '.pdf')};
+function unduhPdf(){
+  var b = document.getElementById('btnPdf');
+  if (!window.html2pdf) { window.print(); return; }
+  b.disabled = true; b.textContent = 'Menyiapkan PDF…';
+  html2pdf().set({ margin: [10, 10, 12, 10], filename: NAMA_PDF, image: { type: 'jpeg', quality: 0.96 },
+    html2canvas: { scale: 2, useCORS: true, backgroundColor: '#ffffff' }, jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
+    pagebreak: { mode: ['css', 'legacy'] } })
+    .from(document.getElementById('lembar')).save()
+    .then(function(){ b.disabled = false; b.textContent = 'Download PDF'; })
+    .catch(function(){ b.disabled = false; b.textContent = 'Download PDF'; window.print(); });
 }
 ${unduh ? "window.addEventListener('load', function(){ setTimeout(unduhPdf, 300); });" : ''}
 </script>

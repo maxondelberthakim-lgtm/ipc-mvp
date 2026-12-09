@@ -10,7 +10,7 @@
 
 var APP = {
   nama: 'IPC — Inventory & Production Control',
-  versi: '13.5.0',
+  versi: '13.6.0',
   zona: 'Asia/Jakarta',
   satuan: 'kg',
   folderFoto: 'IPC Foto Bukti'
@@ -43,7 +43,8 @@ var SHEET = {
   KONTAK_WA  : 'Master_Kontak_WA',  // v12: nomor WA tujuan kirim invoice / PO
   DOKUMEN    : 'Dokumen',           // v12: invoice (dari SO) & dokumen PO — snapshot JSON + token link
   KIRIMAN    : 'Kiriman',           // v13: draft kiriman (siapkan → surat jalan → kirim) — TIDAK dibaca stok / HPP / laporan
-  KIRIMAN_DETAIL: 'Kiriman_Detail'
+  KIRIMAN_DETAIL: 'Kiriman_Detail',
+  KAS        : 'Kas'                // v13.6: uang masuk / keluar — pembayaran SO, pembayaran PO, pendapatan & pengeluaran lain
 };
 
 var HEADER = {};
@@ -176,6 +177,12 @@ HEADER[SHEET.KIRIMAN_DETAIL] = [
   'ID','ID_Kiriman','Kode_Item','Nama_Item','Qty_Kg','ID_SO','Waktu'
 ];
 
+/* v13.6: satu baris per pembayaran. Jenis SO (uang masuk dari customer) / PO (uang keluar ke supplier) / LAIN (di luar SO & PO).
+   Foto_URL + Foto_ID = bukti transfer (opsional). Metode SALDO_AWAL = dianggap lunas sebelum fitur dipakai (tidak ikut arus kas). */
+HEADER[SHEET.KAS] = [
+  'ID','Waktu','Tanggal','Arah','Jenis','Ref','Pihak','Kategori','Jumlah','Metode','Keterangan',
+  'Foto_URL','Foto_ID','Status','Dicatat_Oleh','Nama_Pencatat','Catatan_Tinjau','Log_Edit'
+];
 HEADER[SHEET.LOG] = [
   'Waktu','Email','Aksi','Referensi','Detail'
 ];
@@ -238,10 +245,11 @@ var NAMA_KUALITAS = { KW: 'KW', SUPER: 'Super', SUPER_PLUS: 'Super Plus' };
 var PERAN = { STAF: 'STAF', SUPERVISOR: 'SUPERVISOR', ADMIN: 'ADMIN' };
 /* v11: akses per modul. ADMIN = semua. SUPERVISOR = modul yang tercantum di kolom Akses (kosong = semua).
    STAF = GUDANG saja. Laporan (termasuk harga/HPP) tetap untuk semua SUPERVISOR/ADMIN. */
-var MODUL = { PO: 'PO', SO: 'SO', PRODUKSI: 'PRODUKSI', GUDANG: 'GUDANG', MANAJEMEN: 'MANAJEMEN' };
-var DAFTAR_MODUL = ['PO', 'SO', 'PRODUKSI', 'GUDANG', 'MANAJEMEN'];
+var MODUL = { PO: 'PO', SO: 'SO', PRODUKSI: 'PRODUKSI', GUDANG: 'GUDANG', MANAJEMEN: 'MANAJEMEN', KEUANGAN: 'KEUANGAN' };   // v13.6: + KEUANGAN
+var DAFTAR_MODUL = ['PO', 'SO', 'PRODUKSI', 'GUDANG', 'MANAJEMEN', 'KEUANGAN'];
 var NAMA_MODUL = { PO: 'Pesanan pembelian (PO) & invoice', SO: 'Sales order (SO)', PRODUKSI: 'Laporan produksi & opname produksi',
-                   GUDANG: 'Gudang: penerimaan, pengiriman, retur, rusak, daur ulang', MANAJEMEN: 'Manajemen: opname gudang, SKU, tutup bulan, aktivitas, backup' };
+                   GUDANG: 'Gudang: penerimaan, pengiriman, retur, rusak, daur ulang', MANAJEMEN: 'Manajemen: opname gudang, SKU, tutup bulan, aktivitas, backup',
+                   KEUANGAN: 'Keuangan: pembayaran SO & PO, pendapatan / pengeluaran lain, laporan piutang & arus kas' };
 var LOKASI = { GBJ: 'GBJ' };   // v9: satu gudang saja — pekerjaan berjalan di GBJ
 
 var DEFAULT_SUSUT_CHASSEN_PERSEN     = 5.0;   // v9: susut normal scrap → biji plastik di mesin chassen
@@ -292,7 +300,7 @@ var DUMMY_PENGGUNA = [
   ['', 'Admin',        PERAN.ADMIN,      'HQ',       '1234', 'YA', ''],
   ['', 'Direktur',     PERAN.ADMIN,      'HQ',       '2468', 'YA', ''],
   ['', 'Manager',      PERAN.SUPERVISOR, 'GBJ',      '1357', 'YA', ''],            // semua modul
-  ['', 'Yansen',       PERAN.SUPERVISOR, 'Purchasing','2211', 'YA', 'PO,SO,GUDANG'],  // v12.0.1: PO & invoice + SO + semua pekerjaan gudang
+  ['', 'Yansen',       PERAN.SUPERVISOR, 'Purchasing','2211', 'YA', 'PO,SO,GUDANG,KEUANGAN'],  // v12.0.1: PO & invoice + SO + semua pekerjaan gudang
   ['', 'Deny',         PERAN.SUPERVISOR, 'Sales',    '3322', 'YA', 'SO'],          // v11: sales order
   ['', 'Bastari',      PERAN.SUPERVISOR, 'Produksi', '4433', 'YA', 'PRODUKSI']     // v11: laporan shift & opname produksi
   /* v11.1: tidak ada akun Staff Gudang lagi — gudang dikerjakan Yansen. Peran STAF tetap tersedia di Admin → Pengguna. */
@@ -324,7 +332,10 @@ var DEFAULT_SETTING = [
   ['PERUSAHAAN_EMAIL','','v12: email di kop dokumen'],
   ['PERUSAHAAN_BANK','','v12: rekening pembayaran (bank, nomor, atas nama) di invoice'],
   ['DOK_CATATAN_INVOICE','','v12: catatan bawah invoice (syarat pembayaran dll)'],
-  ['DOK_CATATAN_PO','','v12: catatan bawah dokumen PO']
+  ['DOK_CATATAN_PO','','v12: catatan bawah dokumen PO'],
+  /* v13.6: kategori pendapatan / pengeluaran lain (dipisah titik koma) */
+  ['KAS_KATEGORI_MASUK','Penjualan BS / afval; Ongkos kirim ditagih ke customer; Lain-lain','v13.6: pilihan kategori pendapatan lain (pisahkan dengan titik koma)'],
+  ['KAS_KATEGORI_KELUAR','Gaji & upah; Listrik & air; Ongkos kirim / transport; Perawatan mesin; Jasa chassen; Top up kas kecil; Lain-lain','v13.6: pilihan kategori pengeluaran lain (pisahkan dengan titik koma)']
 ];
 
 /* ------------------------------------------------------------------ *
@@ -414,7 +425,7 @@ function resetUntukGoLive() {
   var ss = SpreadsheetApp.getActiveSpreadsheet();
   [SHEET.PENERIMAAN, SHEET.PENGIRIMAN, SHEET.SHIFT, SHEET.SHIFT_DETAIL, SHEET.OPNAME,
    SHEET.PERMINTAAN, SHEET.PO, SHEET.INVOICE, SHEET.KERUSAKAN, SHEET.SO, SHEET.DAUR, SHEET.DAUR_DETAIL, SHEET.TUTUP, SHEET.OPNAME_PROD,
-   SHEET.KIRIMAN, SHEET.KIRIMAN_DETAIL].forEach(function (n) {
+   SHEET.KIRIMAN, SHEET.KIRIMAN_DETAIL, SHEET.KAS].forEach(function (n) {
     var sh = ss.getSheetByName(n);
     if (sh && sh.getLastRow() >= 2) sh.deleteRows(2, sh.getLastRow() - 1);
   });
@@ -464,6 +475,7 @@ function hapusTransaksiSebelum(tanggal) {
   hapus(SHEET.INVOICE, sebelum('Tanggal'));
   hapus(SHEET.KERUSAKAN, sebelum('Tanggal'));
   hapus(SHEET.SO, sebelum('Tanggal'));
+  hapus(SHEET.KAS, sebelum('Tanggal'));
   induk = {};   // v13: DO / kiriman (draft) ikut tanggal rencananya
   hapus(SHEET.KIRIMAN, sebelum('Tanggal_Rencana')).forEach(function (r) { induk[r.ID] = 1; });
   hapus(SHEET.KIRIMAN_DETAIL, function (r) { return !!induk[r.ID_Kiriman]; });

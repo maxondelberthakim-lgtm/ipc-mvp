@@ -171,6 +171,14 @@
       </button>
     </div>
 
+    <h3 class="sec hide" id="secKasH" data-i18n="secKas">Keuangan</h3>
+    <div class="actions">
+      <button class="action hide" id="tileKas" onclick="tampil('kas')">
+        <div class="ico d"><svg class="i"><use href="#i-koin"/></svg></div>
+        <div class="tx"><b data-i18n="aKasT">Keuangan</b><span data-i18n="aKasS">Pendapatan &amp; pengeluaran lain · laporan piutang, hutang, arus kas (PDF)</span></div>
+      </button>
+    </div>
+
     <h3 class="sec" data-i18n="secCatat">Produksi</h3>
     <div class="actions">
       <button class="action" onclick="tampil('shift')">
@@ -546,6 +554,7 @@
     <div class="seg">
       <button id="segPoAktif" class="on" onclick="segPo('aktif')" data-i18n="segPoAktif">Terbuka</button>
       <button id="segPoSelesai" onclick="segPo('selesai')" data-i18n="segPoSelesai">Selesai</button>
+      <button id="segPoSemua" onclick="segPo('semua')" data-i18n="segSemua">Semua</button>
       <button id="segPoBaru" onclick="segPo('baru')" data-i18n="segPoBaru">+ Buat PO</button>
       <button id="segPoInv" onclick="segPo('inv')"><span data-i18n="segPoInv">Invoice</span> <span class="cnt" id="cntInv"></span></button>
     </div>
@@ -557,9 +566,19 @@
     <div class="seg">
       <button id="segSoAktif" class="on" onclick="segSo('aktif')" data-i18n="segSoAktif">Terbuka</button>
       <button id="segSoSelesai" onclick="segSo('selesai')" data-i18n="segSoSelesai">Selesai</button>
+      <button id="segSoSemua" onclick="segSo('semua')" data-i18n="segSemua">Semua</button>
       <button id="segSoBaru" onclick="segSo('baru')" data-i18n="segSoBaru">+ Buat SO</button>
     </div>
     <div id="soBody"><div class="load">…</div></div>
+  </section>
+
+  <!-- ============ v13.6: KEUANGAN (pendapatan / pengeluaran lain + laporan) ============ -->
+  <section id="v-kas" class="hide">
+    <div class="seg">
+      <button id="segKasLain" class="on" onclick="segKas('lain')" data-i18n="segKasLain">Lain-lain</button>
+      <button id="segKasLap" onclick="segKas('lap')" data-i18n="segKasLap">Laporan</button>
+    </div>
+    <div id="kasBody"><div class="load">…</div></div>
   </section>
 
   <!-- ============ BARANG RUSAK (staf) ============ -->
@@ -640,6 +659,23 @@
   </div>
   <input type="file" accept="image/*" id="kirimFile" class="hide" onchange="fotoTerpilih(event,'kirim')">
   <input type="file" accept="image/*" id="doFile" class="hide" onchange="fotoDoTerpilih(event)">
+  <!-- ============ v13.6: PERJALANAN SO / PO (dibuat → dibayar → dikirim / diterima) & rincian satu pembayaran ============ -->
+  <div id="jalanWrap" class="overlay hide" style="z-index:78" onclick="if(event.target===this)tutupJalan()">
+    <div class="sheet">
+      <div class="sheethead"><b id="jalanJudul">Perjalanan</b><button class="x2" onclick="tutupJalan()" aria-label="close"><svg class="i"><use href="#i-silang"/></svg></button></div>
+      <div class="sub" id="jalanSub"></div>
+      <div id="jalanBody"><div class="load">…</div></div>
+    </div>
+  </div>
+  <!-- ============ v13.6: CATAT PEMBAYARAN (SO / PO / lain-lain) — bukti transfer opsional ============ -->
+  <div id="bayarWrap" class="overlay hide" style="z-index:79" onclick="if(event.target===this)tutupBayar()">
+    <div class="sheet">
+      <div class="sheethead"><b id="bayarJudul">Pembayaran</b><button class="x2" onclick="tutupBayar()" aria-label="close"><svg class="i"><use href="#i-silang"/></svg></button></div>
+      <div class="sub" id="bayarSub"></div>
+      <div id="bayarBody"></div>
+    </div>
+  </div>
+  <input type="file" accept="image/*" id="bayarFile" class="hide" onchange="fotoBayarTerpilih(event)">
   <div id="dokWrap" class="overlay hide" onclick="if(event.target===this)tutupDok()">
     <div class="sheet">
       <div class="sheethead"><b id="dokJudul">Dokumen</b><button class="x2" onclick="tutupDok()" aria-label="close"><svg class="i"><use href="#i-silang"/></svg></button></div>

@@ -51,7 +51,9 @@ var RPC_WL = {
   /* v13: alur kirim (draft → surat jalan → kirim → foto SJ) */
   siapkanKiriman:1, ubahKiriman:1, kirimKiriman:1, batalkanKiriman:1, daftarKiriman:1, ambilKiriman:1, fotoSj:1,
   /* v13.1: Buat DO opsional — Kirim langsung dari SO / layar DO / daur (DO + kirim dalam satu panggilan) */
-  kirimLangsung:1
+  kirimLangsung:1,
+  /* v13.6: keuangan — pembayaran SO / PO, pendapatan & pengeluaran lain, perjalanan dokumen, laporan */
+  simpanKas:1, ubahKas:1, batalkanKas:1, fotoKas:1, daftarKas:1, perjalananDok:1, laporanKeuangan:1, buatLaporanKeuangan:1
 };
 
 function doPost(e) {
@@ -545,6 +547,8 @@ function getKonteks(ident) {
     bisaSo: bolehSo_(u),
     bisaSj: bolehSj_(u),           // v12.9: boleh membuat surat jalan (delivery order)
     bisaKirim: bolehKirim_(u),     // v13: boleh menyiapkan & mengirim kiriman (Manager / Admin dengan GUDANG)
+    bisaKeuangan: bolehKeuangan_(u),                       // v13.6: mencatat pembayaran, kas lain-lain, laporan keuangan
+    lihatBayarSo: bolehLihatBayar_(u, JENIS_KAS.SO), lihatBayarPo: bolehLihatBayar_(u, JENIS_KAS.PO),
     modul: u.akses,                        // v11: { PO, SO, PRODUKSI, GUDANG, MANAJEMEN }
     metodeHpp: metodeHpp_(),
     kualitas: petaKualitas_().map(function (q) { return { kualitas: q.kualitas, nama: q.nama, biji: q.biji ? q.biji.kode : '', roll: q.roll ? q.roll.kode : '', jadi: q.jadi ? q.jadi.kode : '', bs: q.bs ? q.bs.kode : '' }; }),

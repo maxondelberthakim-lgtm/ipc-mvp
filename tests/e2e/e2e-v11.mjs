@@ -43,7 +43,13 @@ const T = async (sel) => (await p.$eval(sel, e => e.textContent)).replace(/\s+/g
 const hidden = (sel) => p.$eval(sel, e => e.classList.contains('hide'));
 const rpc = (fn, args) => p.evaluate(([fn, args]) => panggil(fn, args.concat([S.ident])).then(r => ({ ok: true, r }), e => ({ ok: false, e: e.message })), [fn, args]);
 
-await p.goto(APP); await W(1500);
+/* v13.6: kartu SO / PO sekarang ringkas; rincian (baris, DO, dokumen, hapus) ada di balik "Detail".
+   Uji lama memeriksa isi rincian → selama window.__bukaSemua = true semua kartu digambar terbuka.
+   Blok v13.6 di bawah mematikannya dan membuka kartu dengan klik sungguhan. */
+const pasangBuka = () => p.evaluate(() => { if (window.__susunAsli) return; window.__bukaSemua = true; window.__susunAsli = window.susunDaftar;
+  window.__lipatAsli = window.rinciLipat; window.rinciLipat = function (k, isi) { if (window.__bukaSemua) (S.lipat = S.lipat || {})[k] = true; return window.__lipatAsli(k, isi); };
+  window.susunDaftar = function (j) { const a = S[j + 'Semua']; if (window.__bukaSemua && a) { S[j + 'Buka'] = S[j + 'Buka'] || {}; a.urut.forEach(no => { S[j + 'Buka'][no] = true; }); } return window.__susunAsli(j); }; });
+await p.goto(APP); await W(1500); await pasangBuka();
 console.log('prefers-reduced-motion: reduce →', await p.evaluate(() => matchMedia('(prefers-reduced-motion: reduce)').matches));
 await p.evaluate(() => { const o = window.toast; window.toast = (m, j) => { window.__toast(m); o(m, j); }; });
 ok('app terbuka & konteks awal dimuat dari Worker', await p.evaluate(() => !!(S && typeof panggil === 'function')));
@@ -560,7 +566,7 @@ await p.evaluate(() => { tampil('admin'); segAdm('user'); }); await W(1200);
 const users = await T('#admBody');
 ok('daftar pengguna: Yansen PO · Deny SO · Bastari PRODUKSI (chip akses)', /Yansen.*PO/.test(users) && /Deny.*SO/.test(users) && /Bastari.*PRODUKSI/.test(users), users.slice(0, 300));
 await p.evaluate(() => bukaUser(S.users.findIndex(u => u.nama === 'Yansen'))); await W(300);
-ok('form pengguna: checkbox akses, PO + SO + GUDANG tercentang (v12.0.1)', (await p.$$eval('.userAksesCb:checked', c => c.map(x => x.value))).sort().join() === 'GUDANG,PO,SO');
+ok('form pengguna: checkbox akses, PO + SO + GUDANG + KEUANGAN tercentang (v12.0.1, v13.6)', (await p.$$eval('.userAksesCb:checked', c => c.map(x => x.value))).sort().join() === 'GUDANG,KEUANGAN,PO,SO');
 await p.evaluate(() => tutupUser());
 
 /* ---- v12.10 "fluid": ikon garis (tanpa emoji), laporan KPI + grafik SVG + tooltip, lembar dialog di dalam app, kesalahan isian di kolom ---- */
@@ -605,7 +611,7 @@ ok('Admin membuat akun STAF baru', (await rpc('simpanPengguna', [{ nama: 'Gudang
 await login('Gudang Uji', '9999');
 ok('STAF baru: tile gudang tampil, PO/SO/Admin tidak, tidak ada Rp', (await p.$$eval('.mod-gudang', els => els.every(e => !e.classList.contains('hide')))) && (await hidden('#tilePo')) && (await hidden('#nav-admin')) && !/Rp\s?\d/.test(await T('body')));
 ok('STAF baru: nilai stok ditolak server', !(await rpc('laporanNilaiStok', [])).ok);
-await p.reload(); await W(2500);
+await p.reload(); await W(2500); await pasangBuka();
 ok('setelah reload: sesi tetap & stok dari SQLite', await p.evaluate(() => S.ctx && S.ctx.stok['FG-PB-KW'] && S.ctx.stok['FG-PB-KW'].gbj === 135));
 
 /* ---- v13.3 (Max 13 Nov): Laporan → Stok dipisah per kategori; satu SKU BS untuk semua kualitas ---- */
@@ -700,7 +706,13 @@ ok('setelah reload: sesi tetap & stok dari SQLite', await p.evaluate(() => S.ctx
   ok('v13.4: Batal → tidak ada yang tersimpan, form tetap terbuka', (await ambilDaur(B)).status === 'BERJALAN' && !(await hidden('#daurFinish')) && (await hidden('#dlgWrap')));
   await p.fill('#daurJasa', '3500'); await W(200);
   ok('v13.4: diperbaiki jadi 3.500 → total 7 kg × Rp 3.500 = Rp 24.500', /7 kg × Rp 3\.500 = Rp 24\.500/.test(await T('#daurJasaTotal')), await T('#daurJasaTotal'));
-  await p.click('#btnTerimaDaur'); await p.waitForFunction(() => !document.getElementById('daurHasil').classList.contains('hide'), null, { timeout: 15000 }); await W(400);
+  /* v13.6: setiap simpan bertanya dulu "lanjut atau tidak" — di sini dijawab dengan klik sungguhan (mode dialog manual masih menyala) */
+  await p.click('#btnTerimaDaur'); await p.waitForSelector('#dlgWrap:not(.hide)'); await W(150);
+  ok('v13.6: simpan → ditanya dulu "Simpan? Stok langsung berubah." [Tidak] [Ya, lanjut]', (await T('#dlgPesan')) === (await p.evaluate(() => t('ykStok'))) && (await T('#dlgOk')) === 'Ya, lanjut' && (await T('#dlgBatal')) === 'Tidak' && (await hidden('#dlgInput')), [await T('#dlgPesan'), await T('#dlgOk'), await T('#dlgBatal')]);
+  await p.click('#dlgBatal'); await W(900);
+  ok('v13.6: "Tidak" → tidak ada yang tersimpan, form tetap terbuka, tombol aktif lagi, tanpa pesan galat', (await ambilDaur(B)).status === 'BERJALAN' && !(await hidden('#daurFinish')) && (await p.$eval('#btnTerimaDaur', b => !b.disabled)) && (await hidden('#dlgWrap')));
+  await p.click('#btnTerimaDaur'); await p.waitForSelector('#dlgWrap:not(.hide)'); await W(150); await p.click('#dlgOk');
+  await p.waitForFunction(() => !document.getElementById('daurHasil').classList.contains('hide'), null, { timeout: 15000 }); await W(400);
   const sB = await ambilDaur(B);
   ok('v13.4: harga wajar → tersimpan tanpa pertanyaan: total 24.500', sB.status === 'SELESAI' && sB.hpp.jasa === 24500 && (await hidden('#dlgWrap')), sB.hpp);
   await p.evaluate(() => { window.__dlgManual = false; });
@@ -784,9 +796,10 @@ ok('setelah reload: sesi tetap & stok dari SQLite', await p.evaluate(() => S.ctx
   ok('v13.5: SO 2 baris, baris 1 dikirim penuh lewat Kirim langsung', !!kr && kr.ok && !!so);
   await p.evaluate(() => tampil('so')); await W(700); await p.evaluate(() => segSo('aktif')); await p.waitForSelector('[id="so-' + so.noSo + '"]'); await W(400);
   const kartuSoSel = '[id="so-' + so.noSo + '"]';
-  ok('v13.5: tab Aktif: kartu SO (baris yang masih terbuka) punya Hapus SO', /Hapus SO/.test(await T(kartuSoSel + ' button[onclick^="hapusSoUI"]')) && !(await p.$('[id="sor-' + so.ids[0] + '"]')));
-  await p.evaluate(() => segSo('selesai')); await p.waitForSelector('[id="sor-' + so.ids[0] + '"]'); await W(300);
-  ok('v13.5: tab Selesai: baris SO yang sudah SELESAI punya Ubah + Batalkan', !!(await p.$('[id="sor-' + so.ids[0] + '"] button[onclick^="soEditBaris"]')) && !!(await p.$('[id="sor-' + so.ids[0] + '"] button[onclick^="batalSoUI"]')));
+  ok('v13.6: tab Belum dikirim: kartu SO utuh (baris yang sudah dan yang belum dikirim) + Hapus SO; pill "Dikirim sebagian"', /Hapus SO/.test(await T(kartuSoSel + ' button[onclick^="hapusSoUI"]')) && !!(await p.$('[id="sor-' + so.ids[0] + '"]')) && !!(await p.$('[id="sor-' + so.ids[1] + '"]')) && /Dikirim sebagian/.test(await T(kartuSoSel + ' .rk-atas')));
+  ok('v13.5: baris SO yang sudah SELESAI punya Ubah + Batalkan', !!(await p.$('[id="sor-' + so.ids[0] + '"] button[onclick^="soEditBaris"]')) && !!(await p.$('[id="sor-' + so.ids[0] + '"] button[onclick^="batalSoUI"]')));
+  await p.evaluate(() => segSo('selesai')); await W(1200);
+  ok('v13.6: SO yang baru dikirim sebagian tidak ada di tab Sudah dikirim', !(await p.$(kartuSoSel)));
   await p.evaluate(() => segSo('aktif')); await p.waitForSelector(kartuSoSel); await W(300);
   await p.click('[id="sor-' + so.ids[1] + '"] button[onclick^="soEditBaris"]'); await W(300);
   ok('v13.5: form ubah baris belum dikirim punya pilihan barang (Polybag Super terpilih)', (await p.$eval('[id="se-kode-' + so.ids[1] + '"]', e => e.options[e.selectedIndex].textContent)) === 'Polybag Super');
@@ -816,6 +829,198 @@ ok('setelah reload: sesi tetap & stok dari SQLite', await p.evaluate(() => S.ctx
   ok('v13.5: Deny tidak bisa menghapus SO yang sudah dikirim (perlu akses Gudang)', !hd.ok && /akses Gudang/.test(hd.e), hd);
   await login('Yansen', '2211');
   ok('v13.5: Yansen menghapus SO itu (bersih-bersih uji)', await p.evaluate((no) => panggil('hapusSo', [no, 'bersih uji e2e', S.ident, { ikutPengiriman: true }]).then(r => r.ok, () => false), so2.noSo));
+}
+
+/* ================= v13.6: kartu ringkas, langkah berikutnya di kartu, pembayaran SO / PO, saringan, keuangan ================= */
+{
+  const SUP6 = 'Supplier Biji Plastik (ganti nama)', CUS6 = 'Customer Polybag 1 (ganti nama)';
+  const kemarin = await p.evaluate(() => { const d = new Date(hariIniStr() + 'T00:00:00'); d.setDate(d.getDate() - 1); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); });
+  const BUKTI = { name: 'bukti-transfer.jpg', mimeType: 'image/jpeg', buffer: Buffer.from(PNG.split(',')[1], 'base64') };
+  const lebarPas = () => p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1);
+  ok('v13.6: login Yansen (PO + SO + GUDANG + KEUANGAN)', /Yansen/.test(await login('Yansen', '2211')));
+  ok('v13.6: konteks Yansen: bisaKeuangan, lihat bayar SO & PO; tile Keuangan tampil di beranda', await p.evaluate(() => S.ctx.bisaKeuangan === true && S.ctx.lihatBayarSo === true && S.ctx.lihatBayarPo === true) && !(await hidden('#tileKas')));
+  const po6 = (await rpc('simpanPo', [{ supplier: SUP6, tanggal: hariIni, topHari: 30, perkiraanDatang: kemarin, baris: [{ kode: 'RM-BP-KW', qty: 300, harga: 12000 }] }])).r;
+  const so6 = (await rpc('simpanSo', [{ customer: CUS6, tanggalKirim: kemarin, topHari: 14, baris: [{ kode: 'FG-PB-KW', qty: 50, harga: 20000 }] }])).r;
+  ok('v13.6: PO 300 kg (jadwal datang kemarin) dan SO 50 kg (jadwal kirim kemarin) dibuat', !!po6 && !!po6.noPo && !!so6 && !!so6.noSo, [po6, so6]);
+  await p.evaluate(() => { window.__bukaSemua = false; S.soBuka = null; S.poBuka = null; });
+  const kPo = '[id="po-' + po6.noPo + '"]', kSo = '[id="so-' + so6.noSo + '"]';
+
+  /* ---- PO: kartu ringkas → Detail → Terima barang → bayar → perjalanan ---- */
+  await p.click('#tilePo'); await W(500); await p.click('#segPoAktif'); await p.waitForSelector(kPo); await W(400);
+  ok('v13.6: tab PO memakai kata yang jelas: Belum diterima · Sudah diterima · Semua', (await T('#segPoAktif')) === 'Belum diterima' && (await T('#segPoSelesai')) === 'Sudah diterima' && (await T('#segPoSemua')) === 'Semua');
+  const ringkasPo = await T(kPo);
+  ok('v13.6: kartu PO ringkas: nomor, supplier, jadwal datang, TOP 30 hari, 300 kg, nilai, "Belum diterima", "Belum dibayar", "Lewat jadwal datang"; rincian tertutup',
+    ringkasPo.includes(po6.noPo) && ringkasPo.includes(SUP6) && /Datang/.test(ringkasPo) && /TOP 30 hari/.test(ringkasPo) && /300 kg/.test(ringkasPo) && /Rp 3\.600\.000/.test(ringkasPo) && /Belum diterima/.test(ringkasPo) && /Belum dibayar/.test(ringkasPo) && /Lewat jadwal datang/.test(ringkasPo) &&
+    !(await p.$(kPo + ' .rinci')) && !(await p.$('[id="por-' + po6.ids[0] + '"]')) && !(await p.$(kPo + ' button[onclick^="hapusPoUI"]')), ringkasPo.slice(0, 300));
+  ok('v13.6: langkah berikutnya ada di kartu PO: "Terima barang · 300 kg" dan "Catat pembayaran ke supplier"', /Terima barang · 300 kg/.test(await T(kPo + ' .langkah')) && /Catat pembayaran ke supplier/.test(await T(kPo + ' .langkah')), await T(kPo + ' .langkah'));
+  await p.screenshot({ path: OUT + '/v136-po-ringkas.png', fullPage: false });
+  await p.click(kPo + ' .rk-detail'); await W(350);
+  ok('v13.6: tombol Detail → rincian terbuka (baris PO, Ubah / Batalkan, Hapus PO); tombol jadi "Tutup detail"', !!(await p.$('[id="por-' + po6.ids[0] + '"]')) && !!(await p.$(kPo + ' button[onclick^="hapusPoUI"]')) && !!(await p.$(kPo + ' button[onclick^="poEditBaris"]')) && /Tutup detail/.test(await T(kPo + ' .rk-detail')) && (await p.$eval(kPo + ' .rk-detail', b => b.getAttribute('aria-expanded'))) === 'true');
+  await p.click(kPo + ' .rk-detail'); await W(350);
+  ok('v13.6: Tutup detail → kembali ringkas', !(await p.$(kPo + ' .rinci')) && /Detail/.test(await T(kPo + ' .rk-detail')));
+  await p.click(kPo + ' .langkah button[onclick^="bukaTerimaPo"]'); await p.waitForFunction((id) => S.view === 'beli' && S.baris.rcv.some(b => b.idPo === id), po6.ids[0], { timeout: 8000 }); await W(300);
+  ok('v13.6: Terima barang dari kartu PO → form penerimaan terbuka, supplier dan baris PO sudah terisi', (await p.evaluate(() => S.modeExt)) === 'BELI_MASUK' && (await p.evaluate(() => comboNama('rcvPartner'))) === SUP6 && (await p.evaluate((no) => S.baris.rcv.length === 1 && S.baris.rcv[0].noPo === no && S.baris.rcv[0].kode === 'RM-BP-KW', po6.noPo)));
+  await p.screenshot({ path: OUT + '/v136-terima-dari-po.png', fullPage: false });
+  await p.fill('#rcvLines input[type=number]', '120'); await p.fill('#rcvNoSJ', 'SJ/E2E/136'); await p.setInputFiles('#rcvFile', BUKTI); await W(1200);
+  const nT1 = toasts.length;
+  await p.click('#btnSimpanRcv'); await p.waitForFunction(() => S.view === 'po', null, { timeout: 15000 }); await p.waitForSelector(kPo); await W(500);
+  ok('v13.6: simpan penerimaan 120 kg → kembali ke daftar PO; kartu jadi "Diterima sebagian", sisa "Terima barang · 180 kg"', toasts.slice(nT1).some(t => /Tersimpan/i.test(t)) && /Diterima sebagian/.test(await T(kPo + ' .rk-atas')) && /Terima barang · 180 kg/.test(await T(kPo + ' .langkah')) && /Diterima 120 kg/i.test(await T(kPo + ' .rk-sub')), [toasts.slice(nT1), await T(kPo)]);
+  await p.click(kPo + ' .langkah button[onclick^="bukaBayar"]'); await p.waitForSelector('#bayarWrap:not(.hide)'); await W(300);
+  ok('v13.6: lembar "Catat pembayaran ke supplier": nilai, sudah dibayar, sisa; tombol cepat Lunas / Setengah; bukti opsional', (await T('#bayarJudul')) === 'Catat pembayaran ke supplier' && /Rp 3\.600\.000/.test(await T('#bayarBody .jl-ring')) && /Lunas · Rp 3\.600\.000/.test(await T('#bayarBody .by-cepat')) && /Setengah · Rp 1\.800\.000/.test(await T('#bayarBody .by-cepat')) && /opsional/.test(await T('#bayarBody')));
+  await p.click('#btnSimpanBayar'); await W(300);
+  ok('v13.6: jumlah kosong → ditolak di form, tidak ada yang dikirim', !(await hidden('#bayarWrap')) && (await p.evaluate((no) => panggil('perjalananDok', ['PO', no, S.ident]).then(d => d.pembayaran.length), po6.noPo)) === 0);
+  await p.fill('#byJumlah', '1000000'); await W(150);
+  ok('v13.6: jumlah yang diketik dibaca ulang sebagai rupiah (Rp 1.000.000)', /Rp 1\.000\.000/.test(await T('#byTerbaca')));
+  await p.click('#byBuktiWrap button.photo'); await p.waitForSelector('#fotoSumber'); await W(200);
+  ok('v13.6: tombol bukti → pilihan Kamera / Galeri (sama seperti foto lain di app)', /Kamera/.test(await T('#fotoSumber')) && /Galeri/.test(await T('#fotoSumber')));
+  { const [fc] = await Promise.all([p.waitForEvent('filechooser'), p.click('#fotoSumber button[data-s="galeri"]')]); await fc.setFiles(BUKTI); await W(1200); }
+  ok('v13.6: foto bukti transfer terpasang di form (boleh diganti / dihapus)', !!(await p.$('#byBuktiWrap .photo.filled img')) && /Hapus foto/.test(await T('#byBuktiWrap')));
+  await p.evaluate(() => { window.__dlgManual = true; });
+  await p.click('#btnSimpanBayar'); await p.waitForSelector('#dlgWrap:not(.hide)'); await W(150);
+  ok('v13.6: simpan pembayaran → ditanya dulu "Simpan pembayaran ini?" [Tidak] [Ya, lanjut]', (await T('#dlgPesan')) === 'Simpan pembayaran ini?' && (await T('#dlgOk')) === 'Ya, lanjut' && (await T('#dlgBatal')) === 'Tidak');
+  const nT2 = toasts.length; await p.click('#dlgOk'); await p.waitForSelector('#bayarWrap.hide', { state: 'attached', timeout: 15000 }); await W(1500);
+  await p.evaluate(() => { window.__dlgManual = false; });
+  ok('v13.6: pembayaran Rp 1.000.000 tersimpan → kartu PO "Dibayar sebagian", "dibayar Rp 1.000.000"', toasts.slice(nT2).some(t => /Pembayaran tersimpan · Rp 1\.000\.000/.test(t)) && /Dibayar sebagian/.test(await T(kPo + ' .rk-pills')) && /dibayar Rp 1\.000\.000/.test(await T(kPo + ' .rk-sub')), [toasts.slice(nT2), await T(kPo)]);
+  await p.click(kPo + ' .rk-kaki button[onclick^="bukaJalan"]'); await p.waitForSelector('#jalanBody .jalan'); await W(500);
+  const jalanPo = await T('#jalanBody');
+  ok('v13.6: perjalanan PO: Dibuat → Pembayaran: Dibayar sebagian (Rp 1.000.000 dari Rp 3.600.000, Transfer, foto bukti) → Barang diterima: Diterima sebagian (120 dari 300 kg) → Selesai: belum',
+    /PERJALANAN/.test(jalanPo) && /Dibuat/.test(jalanPo) && /Pembayaran: Dibayar sebagian/.test(jalanPo) && /Rp 1\.000\.000 dari Rp 3\.600\.000/.test(jalanPo) && /Transfer/.test(jalanPo) && /Barang diterima: Diterima sebagian/.test(jalanPo) && /120 dari 300 kg/.test(jalanPo) && /Belum selesai/.test(jalanPo) && /Sisa belum dibayar/.test(jalanPo) &&
+    (await p.$$('#jalanBody a.bukti img')).length >= 1 && (await p.$$eval('#jalanBody .jalan > li', l => l.map(x => x.className).join('|'))) === 'ok|kini|awas|', [jalanPo.slice(0, 400), await p.$$eval('#jalanBody .jalan > li', l => l.map(x => x.className).join('|'))]);
+  ok('v13.6: foto bukti benar-benar termuat dari server (/foto/…)', await p.$eval('#jalanBody a.bukti img', i => new Promise(r => { if (i.complete) return r(i.naturalWidth > 0 && /\/foto\//.test(i.src)); i.onload = () => r(/\/foto\//.test(i.src)); i.onerror = () => r(false); })));
+  await p.screenshot({ path: OUT + '/v136-perjalanan-po.png', fullPage: false });
+  const idBayarPo = await p.evaluate(() => S.jalan.data.pembayaran[0].id);
+  await p.click('#jalanBody button[onclick^="ubahBayarUI"]'); await p.waitForSelector('#bayarWrap:not(.hide)'); await W(300);
+  ok('v13.6: Ubah pembayaran: banner "Mode ubah", jumlah lama terisi', /Mode ubah/.test(await T('#bayarBody')) && (await p.$eval('#byJumlah', e => e.value)) === '1000000' && (await T('#bayarJudul')) === 'Ubah pembayaran');
+  await p.fill('#byJumlah', '1200000'); const nT3 = toasts.length; await p.click('#btnSimpanBayar'); await p.waitForSelector('#bayarWrap.hide', { state: 'attached', timeout: 15000 }); await W(1500);
+  ok('v13.6: jumlah diubah jadi Rp 1.200.000 → perjalanan & kartu ikut berubah, tercatat siapa yang mengubah', toasts.slice(nT3).some(t => /Perubahan tersimpan|tersimpan/i.test(t)) && /Rp 1\.200\.000 dari Rp 3\.600\.000/.test(await T('#jalanBody')) && (await p.evaluate((no) => panggil('perjalananDok', ['PO', no, S.ident]).then(d => d.bayar.dibayar === 1200000 && d.bayar.sisa === 2400000), po6.noPo)), [toasts.slice(nT3), (await T('#jalanBody')).slice(0, 300)]);
+  await p.evaluate(() => { window.__dlgManual = true; });
+  await p.click('#jalanBody button[onclick^="batalBayarUI"]');
+  await p.waitForSelector('#dlgWrap:not(.hide)'); await W(150);
+  ok('v13.6: Batalkan pembayaran → "Yakin mau membatalkan …?" dulu', /^Yakin mau/.test(await T('#dlgPesan')) && /Rp 1\.200\.000/.test(await T('#dlgPesan')), await T('#dlgPesan'));
+  await p.click('#dlgOk'); await p.waitForSelector('#dlgInput:not(.hide)'); await p.fill('#dlgInput', 'salah PO (e2e)'); const nT4 = toasts.length; await p.click('#dlgOk'); await W(2200);
+  await p.evaluate(() => { window.__dlgManual = false; });
+  ok('v13.6: pembayaran dibatalkan dengan alasan: tetap terlihat (dicoret) di perjalanan, PO kembali "Belum dibayar"', toasts.slice(nT4).some(t => /Pembayaran dibatalkan/.test(t)) && /Pembayaran: Belum dibayar/.test(await T('#jalanBody')) && /salah PO \(e2e\)/.test(await T('#jalanBody')) && !!(await p.$('[id="kas-' + idBayarPo + '"].batal')), [toasts.slice(nT4), (await T('#jalanBody')).slice(0, 300)]);
+  await p.click('#jalanWrap .x2'); await W(300);
+  ok('v13.6: layar PO tidak melebar di HP (420 px)', await lebarPas());
+
+  /* ---- SO: DP sebelum barang dikirim, saringan, Kirim barang dari kartu ---- */
+  await p.click('#nav-home'); await W(500); await p.click('#tileSo'); await W(500); await p.click('#segSoAktif'); await p.waitForSelector(kSo); await W(400);
+  ok('v13.6: tab SO memakai kata yang jelas: Belum dikirim · Sudah dikirim · Semua', (await T('#segSoAktif')) === 'Belum dikirim' && (await T('#segSoSelesai')) === 'Sudah dikirim' && (await T('#segSoSemua')) === 'Semua');
+  const ringkasSo = await T(kSo);
+  ok('v13.6: kartu SO ringkas: nomor, customer, tanggal kirim, TOP 14 hari, 50 kg, nilai, "Belum dikirim", "Belum dibayar", "Lewat jadwal kirim"; rincian tertutup',
+    ringkasSo.includes(so6.noSo) && ringkasSo.includes(CUS6) && /Kirim/.test(ringkasSo) && /TOP 14 hari/.test(ringkasSo) && /50 kg/.test(ringkasSo) && /Rp 1\.000\.000/.test(ringkasSo) && /Belum dikirim/.test(ringkasSo) && /Belum dibayar/.test(ringkasSo) && /Lewat jadwal kirim/.test(ringkasSo) &&
+    !(await p.$(kSo + ' .rinci')) && !(await p.$('[id="sor-' + so6.ids[0] + '"]')), ringkasSo.slice(0, 300));
+  ok('v13.6: langkah berikutnya ada di kartu SO: "Kirim barang · 50 kg" dan "Catat pembayaran"', /Kirim barang · 50 kg/.test(await T(kSo + ' .langkah')) && /Catat pembayaran/.test(await T(kSo + ' .langkah')), await T(kSo + ' .langkah'));
+  await p.screenshot({ path: OUT + '/v136-so-ringkas.png', fullPage: false });
+  await p.click(kSo + ' .langkah button[onclick^="bukaBayar"]'); await p.waitForSelector('#bayarWrap:not(.hide)'); await W(300);
+  await p.click('#bayarBody .by-cepat button >> nth=1'); await W(150);
+  ok('v13.6: tombol "Setengah" mengisi Rp 500.000', (await p.$eval('#byJumlah', e => e.value)) === '500000');
+  await p.selectOption('#byMetode', 'TUNAI'); await p.fill('#byKet', 'DP e2e');
+  const nT5 = toasts.length; await p.click('#btnSimpanBayar'); await p.waitForSelector('#bayarWrap.hide', { state: 'attached', timeout: 15000 }); await W(1500);
+  ok('v13.6: DP Rp 500.000 TANPA bukti dan SEBELUM barang dikirim → tersimpan; kartu "Belum dikirim" + "Dibayar sebagian"', toasts.slice(nT5).some(t => /Pembayaran tersimpan · Rp 500\.000/.test(t)) && /Belum dikirim/.test(await T(kSo + ' .rk-atas')) && /Dibayar sebagian/.test(await T(kSo + ' .rk-pills')), [toasts.slice(nT5), await T(kSo)]);
+  const hitung = (id) => p.$eval('#soSaring button[onclick*="' + id + '"] .cnt', e => +e.textContent);
+  ok('v13.6: saringan di atas daftar SO: Belum dibayar · Lewat jatuh tempo · Belum dikirim · Lewat jadwal kirim · Tanggal, masing-masing dengan jumlah', /Belum dibayar/.test(await T('#soSaring')) && /Lewat jatuh tempo/.test(await T('#soSaring')) && /Belum dikirim/.test(await T('#soSaring')) && /Lewat jadwal kirim/.test(await T('#soSaring')) && /Tanggal/.test(await T('#soSaring')) && (await hitung('belumBayar')) >= 1 && (await hitung('lewatJalan')) >= 1, await T('#soSaring'));
+  await p.click('#soSaring button[onclick*="lewatJalan"]'); await W(400);
+  ok('v13.6: saringan "Lewat jadwal kirim" → hanya SO yang jadwalnya sudah lewat (SO uji ada), tab pindah ke Semua', !!(await p.$(kSo)) && (await p.$$eval('#soBody .rev', r => r.length)) === (await hitung('lewatJalan')) && (await p.$eval('#segSoSemua', b => b.classList.contains('on'))) && (await p.$eval('#soSaring button[onclick*="lewatJalan"]', b => b.classList.contains('on') && b.getAttribute('aria-pressed') === 'true')));
+  await p.click('#soSaring button[onclick*="belumBayar"]'); await W(400);
+  ok('v13.6: saringan "Belum dibayar" → semua kartu yang tampil masih punya sisa tagihan', !!(await p.$(kSo)) && (await p.$$eval('#soBody .rev', r => r.length)) === (await hitung('belumBayar')) && (await p.$$eval('#soBody .rev .rk-pills', r => r.every(x => /Belum dibayar|Dibayar sebagian/.test(x.textContent)))));
+  await p.click('#soSaring button[onclick^="bukaTglSaring"]'); await W(300);
+  await p.selectOption('#soTglDasar', 'jalan'); await p.fill('#soTglDari', hariIni); await p.dispatchEvent('#soTglDari', 'change'); await W(400);
+  ok('v13.6: rentang tanggal (jadwal kirim mulai hari ini) → SO uji yang jadwalnya kemarin tidak tampil', !(await p.$(kSo)) && !!(await p.$('#soTglDari')));
+  await p.fill('#soTglDari', kemarin); await p.dispatchEvent('#soTglDari', 'change'); await p.fill('#soTglSampai', kemarin); await p.dispatchEvent('#soTglSampai', 'change'); await W(400);
+  ok('v13.6: rentang tanggal kemarin s.d. kemarin → SO uji tampil lagi', !!(await p.$(kSo)));
+  await p.screenshot({ path: OUT + '/v136-so-saringan.png', fullPage: false });
+  await p.click('#soBody .rentang .x2'); await W(300);
+  await p.evaluate(() => segSo('selesai')); await W(900);
+  ok('v13.6: pindah tab → saringan cepat dilepas; SO uji (belum dikirim) tidak ada di "Sudah dikirim"', !(await p.$(kSo)) && (await p.evaluate(() => S.soSaring)) === '');
+  await p.evaluate(() => segSo('aktif')); await p.waitForSelector(kSo); await W(300);
+  await p.click(kSo + ' .langkah button[onclick^="bukaKirimLangsungSo"]'); await p.waitForSelector('#kirimWrap:not(.hide)'); await W(500);
+  ok('v13.6: "Kirim barang" di kartu SO → lembar Kirim terbuka, 1 baris 50 kg', (await p.evaluate(() => S.kirim && S.kirim.langsung === true && S.kirim.baris.length === 1 && S.kirim.baris[0].qty === 50)) === true);
+  const nT6 = toasts.length; await p.click('#btnKirimDo'); await p.waitForFunction(() => /Terkirim|terkirim/.test(document.getElementById('kirimBody').textContent), null, { timeout: 15000 }); await W(600);
+  await p.evaluate(() => tutupKirim()); await W(1500);
+  await p.evaluate(() => segSo('selesai')); await p.waitForSelector(kSo); await W(400);
+  ok('v13.6: sesudah dikirim → SO pindah ke "Sudah dikirim", tetap "Dibayar sebagian" + tombol "Catat pembayaran" (piutang Rp 500.000)', /Sudah dikirim/.test(await T(kSo + ' .rk-atas')) && /Dibayar sebagian/.test(await T(kSo + ' .rk-pills')) && /Catat pembayaran/.test(await T(kSo + ' .langkah')) && !/Kirim barang/.test(await T(kSo + ' .langkah')), await T(kSo));
+  await p.click(kSo + ' .rk-kaki button[onclick^="bukaJalan"]'); await p.waitForSelector('#jalanBody .jalan'); await W(500);
+  ok('v13.6: perjalanan SO: DP tunai Rp 500.000 · Barang dikirim: Sudah dikirim (50 dari 50 kg, nomor surat jalan) · tombol Catat pembayaran', /Tunai/.test(await T('#jalanBody')) && /DP e2e/.test(await T('#jalanBody')) && /Barang dikirim: Sudah dikirim/.test(await T('#jalanBody')) && /50 dari 50 kg/.test(await T('#jalanBody')) && /SJ\//.test(await T('#jalanBody')) && /Catat pembayaran/.test(await T('#jalanBody .langkah')), (await T('#jalanBody')).slice(0, 500));
+  await p.screenshot({ path: OUT + '/v136-perjalanan-so.png', fullPage: false });
+  await p.click('#jalanBody .langkah button[onclick^="bukaBayar"]'); await p.waitForSelector('#bayarWrap:not(.hide)'); await W(300);
+  await p.fill('#byJumlah', '900000'); await p.evaluate(() => { window.__dlgManual = true; });
+  await p.click('#btnSimpanBayar'); await p.waitForSelector('#dlgWrap:not(.hide)'); await W(150);
+  ok('v13.6: bayar lebih besar dari sisa → ditanya dulu, menyebut sisa Rp 500.000', /lebih besar dari sisa/.test(await T('#dlgPesan')) && /Rp 500\.000/.test(await T('#dlgPesan')), await T('#dlgPesan'));
+  await p.click('#dlgBatal'); await W(500);
+  ok('v13.6: "Tidak" → tidak tersimpan, form tetap terbuka', !(await hidden('#bayarWrap')) && (await p.evaluate((no) => panggil('perjalananDok', ['SO', no, S.ident]).then(d => d.bayar.dibayar), so6.noSo)) === 500000);
+  await p.evaluate(() => { window.__dlgManual = false; });
+  await p.click('#bayarBody .by-cepat button >> nth=0'); await W(150);
+  const nT7 = toasts.length; await p.click('#btnSimpanBayar'); await p.waitForSelector('#bayarWrap.hide', { state: 'attached', timeout: 15000 }); await W(1500);
+  ok('v13.6: pelunasan lewat tombol "Lunas" → perjalanan: Pembayaran: Lunas, Selesai: "Lunas dan barang sudah lengkap."; kartu "Lunas" tanpa tombol bayar', toasts.slice(nT7).some(t => /Pembayaran tersimpan · Rp 500\.000/.test(t)) && /Pembayaran: Lunas/.test(await T('#jalanBody')) && /Lunas dan barang sudah lengkap/.test(await T('#jalanBody')) && (await p.$$eval('#jalanBody .jalan > li', l => l.every(x => x.classList.contains('ok')))) && /Lunas/.test(await T(kSo + ' .rk-pills')) && !(await p.$(kSo + ' .langkah')), [(await T('#jalanBody')).slice(0, 300), await T(kSo)]);
+  await p.click('#jalanWrap .x2'); await W(300);
+  ok('v13.6: layar SO tidak melebar di HP (420 px)', await lebarPas());
+
+  /* ---- Keuangan: pengeluaran / pendapatan lain + laporan PDF ---- */
+  await p.click('#nav-home'); await W(500); await p.click('#tileKas'); await p.waitForSelector('#btnKasKeluar'); await W(900);
+  ok('v13.6: layar Keuangan: tab Lain-lain + Laporan, tombol "+ Pengeluaran lain" / "+ Pendapatan lain", keterangan tanpa persetujuan', (await T('#segKasLain')) === 'Lain-lain' && (await T('#segKasLap')) === 'Laporan' && /Pengeluaran lain/.test(await T('#btnKasKeluar')) && /Pendapatan lain/.test(await T('#btnKasMasuk')) && /tanpa persetujuan/.test(await T('#kasBody')));
+  await p.click('#btnKasKeluar'); await p.waitForSelector('#bayarWrap:not(.hide)'); await W(300);
+  ok('v13.6: form Pengeluaran lain: kategori (daftar dari pengaturan), dibayar ke, jumlah, tanggal, cara bayar, bukti opsional', (await T('#bayarJudul')) === 'Pengeluaran lain' && (await p.$$eval('#byKatList option', o => o.map(x => x.value))).includes('Listrik & air') && !!(await p.$('#byPihak')) && !!(await p.$('#byBuktiWrap')));
+  await p.fill('#byJumlah', '750000'); await p.click('#btnSimpanBayar'); await W(300);
+  ok('v13.6: kategori kosong → ditolak di form', !(await hidden('#bayarWrap')));
+  await p.fill('#byKategori', 'Listrik & air'); await p.fill('#byPihak', 'PLN'); await p.fill('#byKet', 'tagihan Des (e2e)');
+  const nT8 = toasts.length; await p.click('#btnSimpanBayar'); await p.waitForSelector('#bayarWrap.hide', { state: 'attached', timeout: 15000 }); await W(1500);
+  ok('v13.6: pengeluaran lain Rp 750.000 tersimpan tanpa bukti & tanpa persetujuan → langsung ada di daftar', toasts.slice(nT8).some(t => /tersimpan · Rp 750\.000/.test(t)) && /Listrik & air/.test(await T('#kasIsi')) && /PLN/.test(await T('#kasIsi')) && /− Rp 750\.000/.test(await T('#kasIsi')), [toasts.slice(nT8), (await T('#kasIsi')).slice(0, 300)]);
+  await p.click('#btnKasMasuk'); await p.waitForSelector('#bayarWrap:not(.hide)'); await W(300);
+  await p.fill('#byKategori', 'Penjualan BS / afval'); await p.fill('#byJumlah', '200000'); await p.setInputFiles('#bayarFile', BUKTI); await W(1200);
+  await p.click('#btnSimpanBayar'); await p.waitForSelector('#bayarWrap.hide', { state: 'attached', timeout: 15000 }); await W(1500);
+  ok('v13.6: pendapatan lain Rp 200.000 dengan bukti tersimpan; ringkasan atas menulis pendapatan & pengeluaran lain', /\+ Rp 200\.000/.test(await T('#kasIsi')) && /Pendapatan lain/.test(await T('#kasIsi .kpis')) && /Pengeluaran lain/.test(await T('#kasIsi .kpis')), (await T('#kasIsi')).slice(0, 300));
+  await p.screenshot({ path: OUT + '/v136-kas-lain.png', fullPage: false });
+  await p.click('#kasIsi .kas-baris >> nth=0'); await p.waitForSelector('#jalanWrap:not(.hide)'); await W(400);
+  ok('v13.6: rincian catatan lain-lain hanya untuk dilihat; Ubah / Batalkan / bukti lewat tombolnya', /Rincian catatan/.test(await T('#jalanJudul')) && !(await p.$('#jalanBody input')) && !!(await p.$('#jalanBody button[onclick^="ubahBayarUI"]')) && !!(await p.$('#jalanBody button[onclick^="batalBayarUI"]')) && /Dicatat oleh/.test(await T('#jalanBody')));
+  await p.click('#jalanWrap .x2'); await W(300);
+  await p.click('#segKasLap'); await p.waitForSelector('#lapJenis'); await W(1200);
+  ok('v13.6: Laporan: pilihan Piutang, Hutang, Arus kas, Pembayaran diterima, Pembayaran ke supplier', (await p.$$eval('#lapJenis option', o => o.map(x => x.value).join())) === 'PIUTANG,HUTANG,KAS,BAYAR_MASUK,BAYAR_KELUAR');
+  await p.selectOption('#lapJenis', 'HUTANG'); await W(1500);
+  ok('v13.6: laporan Hutang di layar: supplier uji dengan PO yang baru diterima 120 kg (Rp 1.440.000 belum dibayar)', /Total hutang/.test(await T('#lapIsi')) && (await T('#lapIsi')).includes(SUP6) && (await T('#lapIsi')).includes(po6.noPo), (await T('#lapIsi')).slice(0, 400));
+  await p.selectOption('#lapJenis', 'KAS'); await W(1500);
+  const lapKas = await T('#lapIsi');
+  ok('v13.6: laporan Arus kas di layar: uang masuk (pembayaran SO + pendapatan lain), uang keluar (pengeluaran lain), rincian per kelompok; pembayaran PO yang dibatalkan tidak ikut', /Uang masuk/.test(lapKas) && /Uang keluar/.test(lapKas) && /Selisih/.test(lapKas) && /Listrik & air/.test(lapKas) && lapKas.includes(so6.noSo) && !lapKas.includes(po6.noPo), lapKas.slice(0, 500));
+  await p.screenshot({ path: OUT + '/v136-laporan-kas.png', fullPage: true });
+  const nT9 = toasts.length; await p.click('#btnLapPdf'); await p.waitForSelector('#lapHasil a', { timeout: 15000 }); await W(300);
+  const urlLap = await p.$eval('#lapHasil a', a => a.href);
+  ok('v13.6: "Buat PDF" → link dokumen (/dok/…), tombol WhatsApp dan Salin link', /\/dok\/[A-Za-z0-9_-]{16,}/.test(urlLap) && /WhatsApp/.test(await T('#lapHasil')) && /Salin link/.test(await T('#lapHasil')) && /PDF siap: LAP\/KAS\//.test(await T('#lapHasil')), [urlLap.replace(/dok\/.*/, 'dok/…'), await T('#lapHasil')]);
+  { const pl = await b.newPage({ viewport: { width: 420, height: 940 } }); await pl.route('**/html2pdf*', r => r.fulfill({ path: H2P, contentType: 'application/javascript' }));
+    await pl.goto(urlLap); await pl.waitForTimeout(800);
+    const tl = (await pl.textContent('body')).replace(/\s+/g, ' ');
+    ok('v13.6: halaman laporan Arus Kas: judul, tabel bernomor (Tanggal / Nama / Keterangan / Masuk / Keluar), Rincian, tombol Download PDF', /Arus Kas/i.test(tl) && /Download PDF/.test(tl) && /Masuk \(Rp\)/.test(tl) && /Keluar \(Rp\)/.test(tl) && /Rincian/.test(tl) && /PLN/.test(tl) && /750\.000/.test(tl) && tl.includes(so6.noSo), tl.slice(0, 500));
+    await pl.screenshot({ path: OUT + '/v136-dok-kas.png', fullPage: true });
+    await pl.close(); }
+  await p.selectOption('#lapJenis', 'PIUTANG'); await W(1500);
+  await p.click('#btnLapPdf'); await p.waitForSelector('#lapHasil a', { timeout: 15000 }); await W(300);
+  { const urlP = await p.$eval('#lapHasil a', a => a.href); const pl = await b.newPage({ viewport: { width: 900, height: 1200 } }); await pl.route('**/html2pdf*', r => r.fulfill({ path: H2P, contentType: 'application/javascript' }));
+    await pl.goto(urlP); await pl.waitForTimeout(800);
+    const tl = (await pl.textContent('body')).replace(/\s+/g, ' ');
+    ok('v13.6: halaman laporan Piutang: judul, posisi per tanggal, total piutang / lewat jatuh tempo / uang muka; SO uji yang sudah lunas tidak ikut', /Piutang/i.test(tl) && /Posisi per/.test(tl) && /Total piutang/i.test(tl) && /lewat jatuh tempo/i.test(tl) && !tl.includes(so6.noSo), tl.slice(0, 400));
+    await pl.screenshot({ path: OUT + '/v136-dok-piutang.png', fullPage: true });
+    await pl.close(); }
+  ok('v13.6: layar Keuangan tidak melebar di HP (420 px)', await lebarPas(), await p.evaluate(() => [...document.querySelectorAll('#v-kas *')].filter(e => e.getBoundingClientRect().right > innerWidth + 1).slice(0, 6).map(e => e.tagName + '#' + e.id + '.' + e.className + ' ' + Math.round(e.getBoundingClientRect().right))));
+
+  /* ---- akses: SO saja, staf, dan keluar ---- */
+  ok('v13.6: login Deny (SO saja)', /Deny/.test(await login('Deny', '3322')));
+  ok('v13.6: Deny: tile Keuangan tersembunyi, boleh lihat status bayar SO, tidak boleh mencatat', (await hidden('#tileKas')) && await p.evaluate(() => S.ctx.bisaKeuangan === false && S.ctx.lihatBayarSo === true && S.ctx.lihatBayarPo === false));
+  await p.click('#tileSo'); await W(600); await p.evaluate(() => segSo('selesai')); await p.waitForSelector(kSo); await W(400);
+  ok('v13.6: Deny melihat "Lunas" dan "Status & pembayaran" di kartu SO, tanpa tombol "Catat pembayaran"', /Lunas/.test(await T(kSo + ' .rk-pills')) && !!(await p.$(kSo + ' .rk-kaki button[onclick^="bukaJalan"]')) && !(await p.$(kSo + ' button[onclick^="bukaBayar"]')));
+  const tolak = async (fn, args) => { const r = await rpc(fn, args); return !r.ok; };
+  ok('v13.6: server menolak Deny mencatat / mengubah / membatalkan pembayaran dan membuka layar keuangan', (await p.evaluate((no) => panggil('simpanKas', [{ jenis: 'SO', ref: no, jumlah: 1000 }, S.ident]).then(() => false, () => true), so6.noSo)) && (await p.evaluate(() => panggil('daftarKas', [S.ident, {}]).then(() => false, () => true))) && (await p.evaluate(() => panggil('laporanKeuangan', [S.ident, { jenis: 'PIUTANG' }]).then(() => false, () => true))) && (await p.evaluate((no) => panggil('perjalananDok', ['PO', no, S.ident]).then(() => false, () => true), po6.noPo)));
+  ok('v13.6: login staf gudang', /Gudang Uji/.test(await login('Gudang Uji', '9999')));
+  ok('v13.6: staf: tile Keuangan tersembunyi; server menolak daftar kas, laporan keuangan, perjalanan SO / PO', (await hidden('#tileKas')) && (await p.evaluate(() => panggil('daftarKas', [S.ident, {}]).then(() => false, () => true))) && (await p.evaluate(() => panggil('laporanKeuangan', [S.ident, { jenis: 'KAS' }]).then(() => false, () => true))) && (await p.evaluate((no) => panggil('perjalananDok', ['SO', no, S.ident]).then(() => false, () => true), so6.noSo)));
+  const ctxStaf = await p.evaluate(() => JSON.stringify(S.ctx));
+  ok('v13.6: konteks staf tidak membawa angka pembayaran (tanpa "bayar", tanpa Rp)', !/"bayar"|"dibayar"|"sisa":\d{5,}/.test(ctxStaf) && !/Rp\s?\d/.test(await p.evaluate(() => document.body.innerText)));
+  await login('Yansen', '2211');
+  await p.click('#tileKas'); await W(500); await p.click('#segKasLain'); await p.waitForSelector('#kasIsi .kas-baris'); await W(400);
+  await p.evaluate(() => keluar()); await W(400);
+  ok('v13.6: keluar() mengosongkan layar keuangan, perjalanan, form bayar, dan cache SO / PO', await p.evaluate(() => ['kasBody', 'jalanBody', 'bayarBody', 'soBody', 'poBody'].every(id => !/Rp\s?\d/.test(document.getElementById(id).textContent)) && !S.kas && !S.soSemua && !S.poSemua && !S.jalan && !S.bayar && !S.lapKeu));
+  await login('Yansen', '2211');
+  /* bersih-bersih uji: PO & SO v13.6 dihapus (pengiriman / penerimaan ikut batal) */
+  await rpc('hapusPo', [po6.noPo, 'bersih uji e2e v13.6']).catch(() => 0);
+  await p.evaluate((no) => panggil('hapusSo', [no, 'bersih uji e2e v13.6', S.ident, { ikutPengiriman: true }]).catch(() => 0), so6.noSo);
+  await p.evaluate(() => { window.__bukaSemua = true; });
 }
 
 ok('v12.10: tidak ada dialog bawaan browser (prompt / confirm) sepanjang uji', nativeDialog === 0, nativeDialog);

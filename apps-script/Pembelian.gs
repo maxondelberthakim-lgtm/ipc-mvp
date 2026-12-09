@@ -20,6 +20,7 @@ function migrasiSkema() {
   migrasiV11_1_(ss);
   migrasiV12_0_1_(ss);
   migrasiV12_3_(ss);
+  migrasiV13_6_(ss);
   Object.keys(SHEET).forEach(function (k) {
     var nama = SHEET[k], head = HEADER[nama];
     var sh = ss.getSheetByName(nama);
@@ -224,6 +225,26 @@ function migrasiV12_0_1_(ss) {
   });
   lupakanMemo_(SHEET.PENGGUNA);
   catatLog_('MIGRASI_V12_0_1', '', n ? 'Yansen + SO' : 'tidak ada perubahan');
+}
+
+/** v13.6: modul KEUANGAN — sekali saja: manager yang sudah memegang PO + SO (pembelian & penjualan) ikut mendapat Keuangan.
+ *  Akun dengan Akses kosong (semua modul) dan ADMIN sudah otomatis punya. Sesudah itu admin bebas mengubahnya di Admin → Pengguna. */
+function migrasiV13_6_(ss) {
+  if (!ss.getSheetByName(SHEET.PENGGUNA) || !ss.getSheetByName(SHEET.LOG)) return;
+  if (baca_(SHEET.LOG).some(function (l) { return l.Aksi === 'MIGRASI_V13_6'; })) return;
+  /* James, 9 Des 2026: yang mencatat keuangan adalah Yansen. Akun lain diberi lewat Admin → Pengguna (centang KEUANGAN).
+     Akun dengan Akses kosong (semua modul) dan ADMIN sudah otomatis punya. */
+  var nama = [];
+  baca_(SHEET.PENGGUNA).forEach(function (r) {
+    if (r.Peran !== PERAN.SUPERVISOR || String(r.Nama).trim().toLowerCase() !== 'yansen') return;
+    var ak = aksesTeks_(r.Akses); if (!ak) return;
+    var list = ak.split(',');
+    if (list.indexOf('KEUANGAN') >= 0) return;
+    list.push('KEUANGAN');
+    ubahBaris_(SHEET.PENGGUNA, r._baris, { Akses: aksesTeks_(list) }); nama.push(r.Nama);
+  });
+  lupakanMemo_(SHEET.PENGGUNA);
+  catatLog_('MIGRASI_V13_6', '', nama.length ? 'Keuangan untuk: ' + nama.join(', ') : 'tidak ada perubahan');
 }
 
 /** v12.3: no. surat jalan jadi opsional — setting WAJIB_SJ_KELUAR YA (bawaan lama) → TIDAK, sekali saja (admin boleh menyalakan lagi). */
@@ -584,11 +605,14 @@ function daftarPo(ident, status, hari) {
   var u = penggunaSaatIni_(ident);
   var lihatHarga = bolehLihatHpp_(u);
   var batas = new Date(); batas.setDate(batas.getDate() - (hari || 90));
+  var byr = petaInfoBayar_(u, JENIS_KAS.PO);   // v13.6: status bayar per nomor PO (null kalau tidak boleh lihat)
   return baca_(SHEET.PO).filter(function (r) {
+    var buka = r.Status === STATUS_PO.TERBUKA || r.Status === STATUS_PO.SEBAGIAN;
+    if (status === 'LENGKAP') return buka || new Date(r.Waktu) >= batas;   // v13.6
     if (status === 'SEMUA') return new Date(r.Waktu) >= batas;
-    if (!status) return r.Status === STATUS_PO.TERBUKA || r.Status === STATUS_PO.SEBAGIAN;
+    if (!status) return buka;
     return r.Status === status && new Date(r.Waktu) >= batas;
-  }).map(function (r) { return ringkasPo_(r, lihatHarga); }).reverse();
+  }).map(function (r) { var o = ringkasPo_(r, lihatHarga); if (byr && byr[o.noPo]) o.bayar = byr[o.noPo]; return o; }).reverse();
 }
 
 /** Baris PO yang masih bisa diterima (untuk form penerimaan staf) — tanpa harga. */

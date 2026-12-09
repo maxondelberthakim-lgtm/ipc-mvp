@@ -82,7 +82,7 @@ const MAX={nama:'Direktur',pin:'2468'};
 ok('admin bisaAdmin', ctx.getKonteks(MAX).bisaAdmin===true);
 tolak('supervisor tidak boleh kelola pengguna', ()=>ctx.daftarPengguna(ANTO), /Admin/);
 const dp = ctx.daftarPengguna(MAX);
-ok('daftar pengguna 7 orang, PIN tidak bocor, akses ikut', dp.length===7 && dp.find(x=>x.nama==='Yansen').akses==='PO,SO,GUDANG' && dp.find(x=>x.nama==='Manager').akses==='' && dp.every(x=>x.pin===undefined) && dp.find(x=>x.nama==='Staff Gudang').punyaPin===true, dp);
+ok('daftar pengguna 7 orang, PIN tidak bocor, akses ikut', dp.length===7 && dp.find(x=>x.nama==='Yansen').akses==='PO,SO,GUDANG,KEUANGAN' && dp.find(x=>x.nama==='Manager').akses==='' && dp.every(x=>x.pin===undefined) && dp.find(x=>x.nama==='Staff Gudang').punyaPin===true, dp);
 ctx.simpanPengguna({nama:'Budi', peran:'STAF', lokasi:'GBJ', pin:'5555'}, MAX);
 ok('tambah user baru', ctx.daftarPengguna(MAX).some(x=>x.nama==='Budi'));
 tolak('nama dobel ditolak', ()=>ctx.simpanPengguna({nama:'budi', peran:'STAF', pin:'1234'}, MAX), /sudah dipakai/);
