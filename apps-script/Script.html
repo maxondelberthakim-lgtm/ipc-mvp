@@ -855,7 +855,7 @@ function keluar(){
   var wp = $('waPesan'); if (wp) wp.value = '';
   S.dok = null; S.dokRows = null; S.dokPeng = null; S.kontakWa = null; S.wa = null;
   S.doCache = null; S.kirim = null; S.doEdit = null; S.doForm = false; S.doKirim = false; S.daurKirim = false; S.fotoDoTarget = null;
-  S.lipat = null; S.soSemua = null; S.poSemua = null; S.soBuka = null; S.poBuka = null; S.soSaring = ''; S.poSaring = ''; S.soTgl = null; S.poTgl = null; S.jalan = null; S.bayar = null; S.kas = null; S.lapKeu = null; S.poAuto = null;
+  S.lipat = null; S.soSemua = null; S.poSemua = null; S.soBuka = null; S.poBuka = null; S.soSaring = ''; S.poSaring = ''; S.soTgl = null; S.poTgl = null; S.jalan = null; S.bayar = null; S.kas = null; S.lapKeu = null; S.lapKeuWadah = null; S.poAuto = null;
   S.daurCache = null; S.daurCacheDone = null; S.soCache = null; S.soUrut = null; S.soPilih = null; S.soPisah = null; S.poCache = null; S.ekspor = null; S.shiftCache = null; S.shiftKunci = null; S.shiftCfg = null; S.shiftEdit = null; S.opprod = null; S.rekonBulan = null; STOK_CACHE = {};
   ['nav-review','nav-admin'].forEach(function(id){ var el=$(id); if(el) el.classList.add('hide'); });
   tampil('ident');
@@ -959,6 +959,7 @@ function muatKonteks(diam){
     var sb = $('soBadge'); if (sb){ sb.textContent = c.ringkasan.soTerbuka || ''; sb.classList.toggle('hide', !c.ringkasan.soTerbuka); }
     var db = $('daurBadge'); if (db){ db.textContent = c.ringkasan.daurBerjalan || ''; db.classList.toggle('hide', !c.ringkasan.daurBerjalan); }
     var se = $('segRepEkspor'); if (se) se.classList.toggle('hide', !c.lihatHpp);
+    var sk = $('segRepKeu'); if (sk) sk.classList.toggle('hide', !c.bisaKeuangan);   // v13.7: laporan keuangan PDF di menu Laporan
     ['segAdmOpname','segAdmSku','segAdmAkt','segAdmBackup'].forEach(function(id){ var el=$(id); if (el) el.classList.toggle('hide', !md.MANAJEMEN); });
     var sop = $('segAdmOpprod'); if (sop) sop.classList.toggle('hide', !(md.PRODUKSI || md.MANAJEMEN));
     if (!md.MANAJEMEN && S.admTab === 'opname') S.admTab = (md.PRODUKSI ? 'opprod' : c.bisaAdmin ? 'rekon' : 'opname');
@@ -3539,7 +3540,7 @@ function fotoDoTerpilih(ev){
    ================================================================= */
 function segRep(tab){
   S.repTab = tab; sembunyiTip(0); GANTI_LAYAR++;
-  ['produksi','stok','beli','jual','daur','bulanan','nilai','prediksi','ekspor'].forEach(function(x){
+  ['produksi','stok','beli','jual','keu','daur','bulanan','nilai','prediksi','ekspor'].forEach(function(x){
     var id = 'segRep' + x.charAt(0).toUpperCase() + x.slice(1);
     var el = $(id); if (el) el.classList.toggle('on', x===tab);
   });
@@ -3553,6 +3554,7 @@ function segRep(tab){
   if (tab==='nilai') repNilai();
   if (tab==='prediksi') repPrediksi();
   if (tab==='ekspor') repEkspor();
+  if (tab==='keu') lapKeuUI('repBody');
 }
 
 function pillSusut(st){
@@ -3681,7 +3683,7 @@ function repBeli(){
     var r = hs[0], r60 = hs[1];
     if (S.repTab !== 'beli') return;   /* balasan tab lama: abaikan */
     if (!r.detail.length){
-      $('repBody').innerHTML = '<div class="empty"><span class="g">'+ikon('truk')+'</span>'+esc(t('kosongData'))+'</div>'; return;
+      $('repBody').innerHTML = tombolLapKeu('REKAP_BELI') + '<div class="empty"><span class="g">'+ikon('truk')+'</span>'+esc(t('kosongData'))+'</div>'; return;
     }
     var tt = r.total, lalu = r60 && r60.total ? { masuk:r60.total.masuk - tt.masuk, retur:r60.total.retur - tt.retur, bersih:r60.total.bersih - tt.bersih } : null;
     var vs = function(k, arah){ return lalu ? deltaHtml(tt[k], lalu[k], arah, t('vs30Hari')) : ''; };
@@ -3707,8 +3709,13 @@ function repBeli(){
           '<td>'+(d.foto?'<a href="'+esc(d.foto)+'" target="_blank">'+esc(t('lihat'))+'</a>':'—')+'</td></tr>';
       }).join('') + '</table>';
     h += kartuTren(t('riwayatBeli'), 'beli-hari', t('totalMasuk'), tabel, r.detail.length > 10);
-    var el = $('repBody'); el.innerHTML = h; pasangGrafik(el); animSekali(el, 'ganti-isi');
+    var el = $('repBody'); el.innerHTML = tombolLapKeu('REKAP_BELI') + h; pasangGrafik(el); animSekali(el, 'ganti-isi');
   }).catch(function(e){ $('repBody').innerHTML = '<div class="banner bad">'+esc(e.message)+'</div>'; });
+}
+/* v13.7: dari tab Beli / Jual langsung ke rekap PDF-nya (hanya akun Keuangan) */
+function tombolLapKeu(jenis){
+  if (!(S.ctx && S.ctx.bisaKeuangan)) return '';
+  return '<button class="btn sec" id="btnKe'+jenis+'" style="margin-bottom:12px" onclick="bukaLapKeu(\''+jenis+'\')">'+ikon('unduh')+esc(t(jenis === 'REKAP_JUAL' ? 'btnLapRekapJual' : 'btnLapRekapBeli'))+'</button>';
 }
 
 function repJual(){
@@ -3719,7 +3726,7 @@ function repJual(){
     var r = hs[0], r60 = hs[1];
     if (S.repTab !== 'jual') return;   /* balasan tab lama: abaikan */
     if (!r.detail.length){
-      $('repBody').innerHTML = '<div class="empty"><span class="g">'+ikon('tas')+'</span>'+esc(t('kosongData'))+'</div>'; return;
+      $('repBody').innerHTML = tombolLapKeu('REKAP_JUAL') + '<div class="empty"><span class="g">'+ikon('tas')+'</span>'+esc(t('kosongData'))+'</div>'; return;
     }
     var tt = r.total, lalu = r60 && r60.total ? { keluar:r60.total.keluar - tt.keluar, retur:r60.total.retur - tt.retur, bersih:r60.total.bersih - tt.bersih } : null;
     var vs = function(k, arah){ return lalu ? deltaHtml(tt[k], lalu[k], arah, t('vs30Hari')) : ''; };
@@ -3750,7 +3757,7 @@ function repJual(){
           '<td>'+(d.foto?'<a href="'+esc(d.foto)+'" target="_blank">'+esc(t('lihat'))+'</a>':'—')+'</td></tr>';
       }).join('') + '</table>';
     h += kartuTren(t('riwayatJual'), 'jual-hari', t('totalKeluar'), tabel, r.detail.length > 10);
-    var el = $('repBody'); el.innerHTML = h; pasangGrafik(el); animSekali(el, 'ganti-isi');
+    var el = $('repBody'); el.innerHTML = tombolLapKeu('REKAP_JUAL') + h; pasangGrafik(el); animSekali(el, 'ganti-isi');
   }).catch(function(e){ $('repBody').innerHTML = '<div class="banner bad">'+esc(e.message)+'</div>'; });
 }
 
@@ -4779,7 +4786,16 @@ Object.assign(T.id, {
   secKas:'Keuangan', aKasT:'Keuangan', aKasS:'Pendapatan & pengeluaran lain · laporan piutang, hutang, arus kas (PDF)', segKasLain:'Lain-lain', segKasLap:'Laporan',
   kasTambahKeluar:'+ Pengeluaran lain', kasTambahMasuk:'+ Pendapatan lain', kasMasuk:'Pendapatan lain', kasKeluar:'Pengeluaran lain', kasKosong:'Belum ada catatan di rentang tanggal ini.',
   kasHint:'Untuk uang di luar SO dan PO. Langsung tercatat, tanpa persetujuan. Bukti boleh kosong.', kasDetail:'Rincian catatan', kasDicatat:'Dicatat oleh',
-  lapPiutang:'Piutang: customer belum bayar', lapHutang:'Hutang: belum dibayar ke supplier', lapKas:'Arus kas (uang masuk & keluar)', lapBayarMasuk:'Pembayaran diterima dari customer', lapBayarKeluar:'Pembayaran ke supplier',
+  lapPiutang:'Piutang: customer belum bayar', lapHutang:'Hutang: belum dibayar ke supplier', lapKas:'Arus kas (uang masuk & keluar)', lapBayarMasuk:'Uang masuk (dari customer & lain-lain)', lapBayarKeluar:'Pengeluaran (ke supplier & lain-lain)',
+  segKeu:'Keuangan', lapRekapJual:'Rekap penjualan (per surat jalan)', lapRekapBeli:'Rekap pembelian (per penerimaan)', lapTahunan:'Total penjualan & pembelian per bulan',
+  lapCustomer:'Customer', lapSupplier:'Supplier', lapDari2:'Dari siapa', lapKe:'Dibayar ke', lapNama:'Nama', lapSemua:'Semua',
+  lapBulanIni:'Bulan ini', lapBulanLalu:'Bulan lalu', lapTahunIni:'Tahun ini', lapTahun:'Tahun',
+  lapStatusBayar:'Status bayar', lapSemuaStatus:'Semua', lapBelumLunas:'Belum lunas', lapSudahLunas:'Sudah lunas',
+  lapSumber:'Jenis', lapSemuaSumber:'Semua', lapSumberSo:'Pembayaran SO saja', lapSumberPo:'Pembayaran PO saja', lapSumberLain:'Lain-lain saja',
+  lapHanyaLewat:'Hanya yang lewat jatuh tempo', lapTotalNilai:'Total nilai', lapSj:'surat jalan', lapTotalKg:'Total kg', lapPerBarang:'Rincian per barang',
+  lapTanpaSo:'{kg} kg barang keluar tanpa SO pada rentang ini: tidak ada harganya, tidak ikut rekap.', lapTanpaPo:'{kg} kg barang masuk tanpa PO pada rentang ini: tidak ada harganya, tidak ikut rekap.',
+  lapTotalJual:'Total penjualan', lapKgJual:'Kg terjual', lapTotalBeli:'Total pembelian', lapBeli:'beli',
+  btnLapRekapJual:'PDF rekap penjualan', btnLapRekapBeli:'PDF rekap pembelian',
   lapJenis:'Laporan', lapDari:'Dari', lapSampai:'Sampai', lapBuatPdf:'Buat PDF', lapBukaPdf:'Buka / unduh PDF', lapSalin:'Salin link', lapWa:'Kirim lewat WhatsApp', lapSiap:'PDF siap: {nomor}',
   lapTotalPiutang:'Total piutang', lapTotalHutang:'Total hutang', lapLewat:'Sudah lewat jatuh tempo', lapUangMuka:'Uang muka (sudah bayar, barang belum jalan)', lapMasuk:'Uang masuk', lapKeluar:'Uang keluar', lapBersih:'Selisih',
   lapKosong:'Tidak ada data untuk laporan ini.', lapTotal:'Total', lapCicilan:'Pembayaran', lapPer:'Posisi hari ini', lapWaPesan:'{judul} {perusahaan}\n{link}',
@@ -4813,7 +4829,16 @@ Object.assign(T.en, {
   secKas:'Finance', aKasT:'Finance', aKasS:'Other income & expenses · receivables, payables, cash flow reports (PDF)', segKasLain:'Other', segKasLap:'Reports',
   kasTambahKeluar:'+ Other expense', kasTambahMasuk:'+ Other income', kasMasuk:'Other income', kasKeluar:'Other expenses', kasKosong:'Nothing recorded in this date range.',
   kasHint:'For money outside SO and PO. Recorded at once, no approval. Proof is optional.', kasDetail:'Record details', kasDicatat:'Recorded by',
-  lapPiutang:'Receivables: customers not paid yet', lapHutang:'Payables: not yet paid to suppliers', lapKas:'Cash flow (money in & out)', lapBayarMasuk:'Payments received from customers', lapBayarKeluar:'Payments to suppliers',
+  lapPiutang:'Receivables: customers not paid yet', lapHutang:'Payables: not yet paid to suppliers', lapKas:'Cash flow (money in & out)', lapBayarMasuk:'Money in (customers & other)', lapBayarKeluar:'Expenses (suppliers & other)',
+  segKeu:'Finance', lapRekapJual:'Sales recap (per delivery note)', lapRekapBeli:'Purchase recap (per receipt)', lapTahunan:'Sales & purchases per month',
+  lapCustomer:'Customer', lapSupplier:'Supplier', lapDari2:'From whom', lapKe:'Paid to', lapNama:'Name', lapSemua:'All',
+  lapBulanIni:'This month', lapBulanLalu:'Last month', lapTahunIni:'This year', lapTahun:'Year',
+  lapStatusBayar:'Payment status', lapSemuaStatus:'All', lapBelumLunas:'Not fully paid', lapSudahLunas:'Paid',
+  lapSumber:'Type', lapSemuaSumber:'All', lapSumberSo:'SO payments only', lapSumberPo:'PO payments only', lapSumberLain:'Other only',
+  lapHanyaLewat:'Only past due', lapTotalNilai:'Total value', lapSj:'delivery notes', lapTotalKg:'Total kg', lapPerBarang:'Per item',
+  lapTanpaSo:'{kg} kg shipped without an SO in this range: no price, not in the recap.', lapTanpaPo:'{kg} kg received without a PO in this range: no price, not in the recap.',
+  lapTotalJual:'Total sales', lapKgJual:'Kg sold', lapTotalBeli:'Total purchases', lapBeli:'bought',
+  btnLapRekapJual:'Sales recap PDF', btnLapRekapBeli:'Purchase recap PDF',
   lapJenis:'Report', lapDari:'From', lapSampai:'To', lapBuatPdf:'Make PDF', lapBukaPdf:'Open / download PDF', lapSalin:'Copy link', lapWa:'Send via WhatsApp', lapSiap:'PDF ready: {nomor}',
   lapTotalPiutang:'Total receivables', lapTotalHutang:'Total payables', lapLewat:'Already overdue', lapUangMuka:'Advances (paid, goods not moved yet)', lapMasuk:'Money in', lapKeluar:'Money out', lapBersih:'Difference',
   lapKosong:'No data for this report.', lapTotal:'Total', lapCicilan:'Payment', lapPer:'Position today', lapWaPesan:'{judul} {perusahaan}\n{link}',
@@ -5161,26 +5186,83 @@ function bukaKasDetail(id){
   $('jalanWrap').classList.remove('hide');
 }
 
-var LAP_KEU = [['PIUTANG','lapPiutang'], ['HUTANG','lapHutang'], ['KAS','lapKas'], ['BAYAR_MASUK','lapBayarMasuk'], ['BAYAR_KELUAR','lapBayarKeluar']];
-function kasLaporan(){
-  var st = S.lapKeu = S.lapKeu || { jenis:'PIUTANG', dari: awalBulanStr(), sampai: hariIniStr() };
-  var rentang = st.jenis !== 'PIUTANG' && st.jenis !== 'HUTANG';
-  $('kasBody').innerHTML = '<div class="field"><label for="lapJenis">'+esc(t('lapJenis'))+'</label><select id="lapJenis" onchange="ubahLapKeu()">' +
-      LAP_KEU.map(function(x){ return '<option value="'+x[0]+'"'+(st.jenis === x[0] ? ' selected' : '')+'>'+esc(t(x[1]))+'</option>'; }).join('') + '</select></div>' +
-    (rentang ? '<div class="rentang"><input type="date" id="lapDari" aria-label="'+esc(t('lapDari'))+'" value="'+esc(st.dari)+'" onchange="ubahLapKeu()"><input type="date" id="lapSampai" aria-label="'+esc(t('lapSampai'))+'" value="'+esc(st.sampai)+'" onchange="ubahLapKeu()"></div>' : '') +
-    '<button class="btn besar" id="btnLapPdf" onclick="buatLapPdf()">'+ikon('unduh')+esc(t('lapBuatPdf'))+'</button><div id="lapHasil"></div>' +
-    '<div id="lapIsi" style="margin-top:16px"><div class="load">…</div></div>';
-  panggil('laporanKeuangan', [S.ident, { jenis: st.jenis, dari: st.dari, sampai: st.sampai }]).then(function(d){
-    if (S.view !== 'kas' || S.kasTab !== 'lap' || !$('lapIsi') || d.jenis !== S.lapKeu.jenis) return;
-    $('lapIsi').innerHTML = lapKeuHtml(d);
+/* v13.7 (James 9 Des): laporan keuangan satu per satu, dengan saringan, PDF per laporan — di menu Laporan (tab Keuangan) dan di layar Keuangan */
+var LAP_KEU = [['PIUTANG','lapPiutang'], ['HUTANG','lapHutang'], ['REKAP_JUAL','lapRekapJual'], ['REKAP_BELI','lapRekapBeli'],
+               ['BAYAR_MASUK','lapBayarMasuk'], ['BAYAR_KELUAR','lapBayarKeluar'], ['KAS','lapKas'], ['TAHUNAN','lapTahunan']];
+var LAP_PIHAK = { PIUTANG:'lapCustomer', REKAP_JUAL:'lapCustomer', BAYAR_MASUK:'lapDari2', HUTANG:'lapSupplier', REKAP_BELI:'lapSupplier', BAYAR_KELUAR:'lapKe', KAS:'lapNama' };
+function lapKeuAktif(w){ return w === 'repBody' ? (S.view === 'report' && S.repTab === 'keu') : (S.view === 'kas' && S.kasTab === 'lap'); }
+function bulanLaluRentang(){
+  var h = hariIniStr(), y = Number(h.slice(0, 4)), m = Number(h.slice(5, 7)) - 1; if (m < 1){ m = 12; y--; }
+  var mm = (m < 10 ? '0' : '') + m, akhir = new Date(y, m, 0).getDate();
+  return { dari: y + '-' + mm + '-01', sampai: y + '-' + mm + '-' + akhir };
+}
+function lapKeuUI(wadah){
+  S.lapKeuWadah = wadah = wadah || 'repBody';
+  /* laporan yang sama bisa dibuka di Laporan → Keuangan dan di layar Keuangan: hanya satu yang hidup (id elemennya sama) */
+  var lain = $(wadah === 'repBody' ? 'kasBody' : 'repBody'); if (lain && lain.querySelector('#lapJenis')) lain.innerHTML = '';
+  var st = S.lapKeu = S.lapKeu || {};
+  st.jenis = st.jenis || 'PIUTANG'; st.dari = st.dari || awalBulanStr(); st.sampai = st.sampai || hariIniStr(); st.tahun = st.tahun || hariIniStr().slice(0, 4);
+  st.status = st.status || 'SEMUA'; st.sumber = st.sumber || 'SEMUA'; st.pihak = st.pihak || '';
+  var j = st.jenis, posisi = j === 'PIUTANG' || j === 'HUTANG', tahunan = j === 'TAHUNAN', rentang = !posisi && !tahunan;
+  var bl = bulanLaluRentang(), ini = { dari: awalBulanStr(), sampai: hariIniStr() }, th = { dari: hariIniStr().slice(0, 4) + '-01-01', sampai: hariIniStr() };
+  var cocok = function(r){ return st.dari === r.dari && st.sampai === r.sampai; };
+  var chip = function(r, label, k){ return '<button type="button" id="lapCepat'+k+'" class="'+(cocok(r) ? 'on' : '')+'" aria-pressed="'+(cocok(r) ? 'true' : 'false')+'" onclick="lapRentangCepat(\''+r.dari+'\',\''+r.sampai+'\')">'+esc(t(label))+'</button>'; };
+  var tahunIni = Number(hariIniStr().slice(0, 4)), opsTahun = '';
+  for (var y = tahunIni; y >= tahunIni - 3; y--) opsTahun += '<option value="'+y+'"'+(String(y) === String(st.tahun) ? ' selected' : '')+'>'+y+'</option>';
+  var h = '<div class="card lap-saring">' +
+    '<div class="field"><label for="lapJenis">'+esc(t('lapJenis'))+'</label><select id="lapJenis" onchange="ubahLapKeu(true)">' +
+      LAP_KEU.map(function(x){ return '<option value="'+x[0]+'"'+(j === x[0] ? ' selected' : '')+'>'+esc(t(x[1]))+'</option>'; }).join('') + '</select></div>' +
+    (rentang ? '<div class="saring">' + chip(ini, 'lapBulanIni', 'Ini') + chip(bl, 'lapBulanLalu', 'Lalu') + chip(th, 'lapTahunIni', 'Tahun') + '</div>' +
+      '<div class="rentang"><input type="date" id="lapDari" aria-label="'+esc(t('lapDari'))+'" value="'+esc(st.dari)+'" onchange="ubahLapKeu()"><input type="date" id="lapSampai" aria-label="'+esc(t('lapSampai'))+'" value="'+esc(st.sampai)+'" onchange="ubahLapKeu()"></div>' : '') +
+    (tahunan ? '<div class="field"><label for="lapTahun">'+esc(t('lapTahun'))+'</label><select id="lapTahun" onchange="ubahLapKeu()">'+opsTahun+'</select></div>' : '') +
+    (LAP_PIHAK[j] ? '<div class="field"><label for="lapPihak">'+esc(t(LAP_PIHAK[j]))+'</label><select id="lapPihak" onchange="ubahLapKeu()"><option value="">'+esc(t('lapSemua'))+'</option>' +
+      (st.pihak ? '<option value="'+esc(st.pihak)+'" selected>'+esc(st.pihak)+'</option>' : '') + '</select></div>' : '') +
+    (j === 'REKAP_JUAL' || j === 'REKAP_BELI' ? '<div class="field"><label for="lapStatus">'+esc(t('lapStatusBayar'))+'</label><select id="lapStatus" onchange="ubahLapKeu()">' +
+      [['SEMUA','lapSemuaStatus'], ['BELUM','lapBelumLunas'], ['LUNAS','lapSudahLunas']].map(function(x){ return '<option value="'+x[0]+'"'+(st.status === x[0] ? ' selected' : '')+'>'+esc(t(x[1]))+'</option>'; }).join('') + '</select></div>' : '') +
+    (j === 'BAYAR_MASUK' || j === 'BAYAR_KELUAR' ? '<div class="field"><label for="lapSumber">'+esc(t('lapSumber'))+'</label><select id="lapSumber" onchange="ubahLapKeu()">' +
+      [['SEMUA','lapSemuaSumber'], ['DOK', j === 'BAYAR_MASUK' ? 'lapSumberSo' : 'lapSumberPo'], ['LAIN','lapSumberLain']].map(function(x){ return '<option value="'+x[0]+'"'+(st.sumber === x[0] ? ' selected' : '')+'>'+esc(t(x[1]))+'</option>'; }).join('') + '</select></div>' : '') +
+    (posisi ? '<label class="cek" style="display:flex;gap:10px;align-items:center;margin:4px 0 12px;font-size:14px"><input type="checkbox" id="lapLewat"'+(st.lewat ? ' checked' : '')+' onchange="ubahLapKeu()" style="width:20px;height:20px">'+esc(t('lapHanyaLewat'))+'</label>' : '') +
+    '<button class="btn besar" id="btnLapPdf" onclick="buatLapPdf()">'+ikon('unduh')+esc(t('lapBuatPdf'))+'</button><div id="lapHasil"></div></div>' +
+    '<div id="lapIsi"><div class="load">…</div></div>';
+  $(wadah).innerHTML = h;
+  var minta = lapKeuMinta();
+  panggil('laporanKeuangan', [S.ident, minta]).then(function(d){
+    if (!lapKeuAktif(wadah) || !$('lapIsi') || d.jenis !== S.lapKeu.jenis) return;
+    var sel = $('lapPihak');
+    if (sel && d.pihakList){
+      var ada = {}; d.pihakList.forEach(function(n){ ada[n] = 1; }); if (st.pihak) ada[st.pihak] = 1;
+      sel.innerHTML = '<option value="">'+esc(t('lapSemua'))+'</option>' + Object.keys(ada).sort(function(a, b){ return a.localeCompare(b); })
+        .map(function(n){ return '<option value="'+esc(n)+'"'+(n === st.pihak ? ' selected' : '')+'>'+esc(n)+'</option>'; }).join('');
+    }
+    $('lapIsi').innerHTML = lapKeuHtml(d); pasangGrafik($('lapIsi'));
   }).catch(function(e){ if ($('lapIsi')) $('lapIsi').innerHTML = '<div class="banner bad">'+esc(e.message)+'</div>'; });
 }
-function ubahLapKeu(){
-  var st = S.lapKeu; st.jenis = $('lapJenis').value;
+function lapKeuMinta(){
+  var st = S.lapKeu;
+  return { jenis: st.jenis, dari: st.dari, sampai: st.sampai, tahun: st.tahun, pihak: LAP_PIHAK[st.jenis] ? st.pihak : '',
+           status: st.jenis === 'REKAP_JUAL' || st.jenis === 'REKAP_BELI' ? st.status : 'SEMUA',
+           sumber: st.jenis === 'BAYAR_MASUK' || st.jenis === 'BAYAR_KELUAR' ? st.sumber : 'SEMUA',
+           lewat: (st.jenis === 'PIUTANG' || st.jenis === 'HUTANG') && !!st.lewat };
+}
+function ubahLapKeu(gantiJenis){
+  var st = S.lapKeu, jLama = st.jenis; st.jenis = $('lapJenis').value;
   if ($('lapDari')) st.dari = $('lapDari').value || awalBulanStr();
   if ($('lapSampai')) st.sampai = $('lapSampai').value || hariIniStr();
-  kasLaporan();
+  if ($('lapTahun')) st.tahun = $('lapTahun').value;
+  if ($('lapStatus')) st.status = $('lapStatus').value;
+  if ($('lapSumber')) st.sumber = $('lapSumber').value;
+  if ($('lapLewat')) st.lewat = $('lapLewat').checked;
+  /* nama customer tidak dibawa ke laporan supplier (dan sebaliknya) */
+  if ($('lapPihak') && !gantiJenis) st.pihak = $('lapPihak').value;
+  if (gantiJenis && LAP_PIHAK[jLama] !== LAP_PIHAK[st.jenis] && !((jLama === 'PIUTANG' || jLama === 'REKAP_JUAL') && (st.jenis === 'PIUTANG' || st.jenis === 'REKAP_JUAL')) &&
+      !((jLama === 'HUTANG' || jLama === 'REKAP_BELI') && (st.jenis === 'HUTANG' || st.jenis === 'REKAP_BELI'))) st.pihak = '';
+  st.pdf = null;
+  lapKeuUI(S.lapKeuWadah);
 }
+function lapRentangCepat(dari, sampai){ S.lapKeu.dari = dari; S.lapKeu.sampai = sampai; S.lapKeu.pdf = null; lapKeuUI(S.lapKeuWadah); }
+/* dari tab Jual / Beli: langsung ke rekap PDF-nya */
+function bukaLapKeu(jenis){ S.lapKeu = S.lapKeu || {}; S.lapKeu.jenis = jenis; S.lapKeu.pihak = ''; S.lapKeu.pdf = null; segRep('keu'); }
+function kasLaporan(){ lapKeuUI('kasBody'); }
 function lapKeuHtml(d){
   var kosong = '<div class="empty"><span class="g">'+ikon('nota')+'</span>'+esc(t('lapKosong'))+'</div>';
   if (d.jenis === 'PIUTANG' || d.jenis === 'HUTANG'){
@@ -5209,14 +5291,35 @@ function lapKeuHtml(d){
         return '<div class="kas-baris" style="cursor:default"><span class="k1"><b>'+esc(r.pihak || r.kelompok)+'</b><span>'+esc([tglPendek(r.tanggal), r.ref || r.kelompok, r.keterangan].filter(Boolean).join(' · '))+'</span></span>' +
           '<span class="k2 '+(masuk ? 'masuk' : 'keluar')+'">'+(masuk ? '+' : '−')+' '+rp(r.jumlah)+'</span></div>'; }).join('') + '</div>';
   }
+  if (d.jenis === 'REKAP_JUAL' || d.jenis === 'REKAP_BELI'){
+    var r0 = '<div class="kpis">' + kpiHtml({ ikon:'koin', label:t('lapTotalNilai'), nilai:d.total, fmt:'rp', lebar:true, catatan:n2(d.baris.length)+' '+t('lapSj') }) +
+      kpiHtml({ ikon:'kotak', label:t('lapTotalKg'), nilai:d.totalKg }) + '</div>';
+    if (!d.baris.length) return r0 + kosong;
+    return r0 + '<div class="card" style="padding:4px 16px">' + d.baris.map(function(r){
+      var belum = r.statusBayar === 'BELUM' || r.statusBayar === 'SEBAGIAN';
+      return '<div class="kas-baris" style="cursor:default"><span class="k1"><b>'+esc(r.pihak)+'</b><span>'+esc([tglPendek(r.tanggal), r.nomor || r.no, r.barang.map(function(g){ return g.nama + ' ' + n2(g.kg) + ' kg'; }).join(', '), r.topHari ? t('topN').replace('{n}', r.topHari) : t('topTunai')].filter(Boolean).join(' · '))+'</span>' +
+        (belum ? '<span class="pill '+(r.lewatTempo ? 'bad' : 'warn')+'" style="margin-top:4px;align-self:flex-start">'+esc(t(r.lewatTempo ? 'lewatTempo' : 'lapBelumLunas'))+'</span>' : '') + '</span><span class="k2">'+rp(r.jumlah)+'</span></div>'; }).join('') + '</div>' +
+      (d.perBarang.length > 1 ? '<div class="card"><h2>'+esc(t('lapPerBarang'))+'</h2><table class="lap-tabel" style="margin-top:8px"><tbody>' + d.perBarang.map(function(g){
+        return '<tr><td>'+esc(g.nama)+'<div style="font-size:12px;color:var(--muted)">'+n2(g.kg)+' kg</div></td><td class="n">'+rp(g.jumlah)+'</td></tr>'; }).join('') + '</tbody></table></div>' : '') +
+      (d.tanpaDokKg > 0 ? '<div class="hint">'+esc(t(d.jenis === 'REKAP_JUAL' ? 'lapTanpaSo' : 'lapTanpaPo').replace('{kg}', n2(d.tanpaDokKg)))+'</div>' : '');
+  }
+  if (d.jenis === 'TAHUNAN'){
+    var tt = d.total;
+    return '<div class="kpis">' + kpiHtml({ ikon:'koin', label:t('lapTotalJual'), nilai:tt.jual, fmt:'rp', lebar:true, catatan:t('lapTahun')+' '+d.tahun }) +
+      kpiHtml({ ikon:'truk', label:t('lapKgJual'), nilai:tt.jualKg }) + kpiHtml({ ikon:'terima', label:t('lapTotalBeli'), nilai:tt.beli, fmt:'rp' }) + '</div>' +
+      '<div class="card"><table class="lap-tabel"><tbody>' + d.bulan.map(function(b){
+        return '<tr><td>'+esc(namaBulanPanjang(b.bulan))+'<div style="font-size:12px;color:var(--muted)">'+(b.jualKg ? n2(b.jualKg)+' kg' : '—')+(b.beli ? ' · '+esc(t('lapBeli'))+' '+rp(b.beli) : '')+'</div></td><td class="n">'+(b.jual ? rp(b.jual) : '—')+'</td></tr>'; }).join('') + '</tbody></table></div>';
+  }
   var b = '<div class="kpis">' + kpiHtml({ ikon:'koin', label:t('lapTotal'), nilai:d.total, fmt:'rp', lebar:true }) + '</div>';
   if (!d.baris.length) return b + kosong;
   return b + '<div class="card" style="padding:4px 16px">' + d.baris.map(function(r){
-    return '<div class="kas-baris" style="cursor:default"><span class="k1"><b>'+esc(r.pihak)+'</b><span>'+esc([tglPendek(r.tanggal), r.ref, labelMetode(r.metode), r.keterangan].filter(Boolean).join(' · '))+'</span></span><span class="k2">'+rp(r.jumlah)+'</span></div>'; }).join('') + '</div>';
+    var ket = r.jenis === 'LAIN' ? [r.kategori, r.keterangan] : [r.ref, r.isi, r.keterangan];
+    return '<div class="kas-baris" style="cursor:default"><span class="k1"><b>'+esc(r.pihak || r.kategori || '—')+'</b><span>'+esc([tglPendek(r.tanggal)].concat(ket, [labelMetode(r.metode)]).filter(Boolean).join(' · '))+'</span></span><span class="k2">'+rp(r.jumlah)+'</span></div>'; }).join('') + '</div>';
 }
+function namaBulanPanjang(b){ var n = Number(String(b).slice(5, 7)) - 1; return ((T[L] && T[L].bulan) || T.id.bulan)[n] || b; }
 function buatLapPdf(){
   var st = S.lapKeu, btn = $('btnLapPdf'), teks = btn.innerHTML; sibuk(btn, true);
-  panggil('buatLaporanKeuangan', [{ jenis: st.jenis, dari: st.dari, sampai: st.sampai }, S.ident]).then(function(r){
+  panggil('buatLaporanKeuangan', [lapKeuMinta(), S.ident]).then(function(r){
     sibuk(btn, false, teks);
     var url = urlDok(r.token), per = (S.dokPeng && S.dokPeng.perusahaan && S.dokPeng.perusahaan.nama) || '';
     S.lapKeu.pdf = { url: url, pesan: t('lapWaPesan').replace('{judul}', r.judul).replace('{perusahaan}', per).replace('{link}', url).replace(/  +/g, ' ') };

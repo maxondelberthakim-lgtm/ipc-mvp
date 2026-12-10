@@ -975,7 +975,7 @@ ok('setelah reload: sesi tetap & stok dari SQLite', await p.evaluate(() => S.ctx
   ok('v13.6: rincian catatan lain-lain hanya untuk dilihat; Ubah / Batalkan / bukti lewat tombolnya', /Rincian catatan/.test(await T('#jalanJudul')) && !(await p.$('#jalanBody input')) && !!(await p.$('#jalanBody button[onclick^="ubahBayarUI"]')) && !!(await p.$('#jalanBody button[onclick^="batalBayarUI"]')) && /Dicatat oleh/.test(await T('#jalanBody')));
   await p.click('#jalanWrap .x2'); await W(300);
   await p.click('#segKasLap'); await p.waitForSelector('#lapJenis'); await W(1200);
-  ok('v13.6: Laporan: pilihan Piutang, Hutang, Arus kas, Pembayaran diterima, Pembayaran ke supplier', (await p.$$eval('#lapJenis option', o => o.map(x => x.value).join())) === 'PIUTANG,HUTANG,KAS,BAYAR_MASUK,BAYAR_KELUAR');
+  ok('v13.6/v13.7: Laporan: pilihan Piutang, Hutang, Rekap penjualan, Rekap pembelian, Uang masuk, Pengeluaran, Arus kas, Per bulan', (await p.$$eval('#lapJenis option', o => o.map(x => x.value).join())) === 'PIUTANG,HUTANG,REKAP_JUAL,REKAP_BELI,BAYAR_MASUK,BAYAR_KELUAR,KAS,TAHUNAN');
   await p.selectOption('#lapJenis', 'HUTANG'); await W(1500);
   ok('v13.6: laporan Hutang di layar: supplier uji dengan PO yang baru diterima 120 kg (Rp 1.440.000 belum dibayar)', /Total hutang/.test(await T('#lapIsi')) && (await T('#lapIsi')).includes(SUP6) && (await T('#lapIsi')).includes(po6.noPo), (await T('#lapIsi')).slice(0, 400));
   await p.selectOption('#lapJenis', 'KAS'); await W(1500);
@@ -1001,9 +1001,50 @@ ok('setelah reload: sesi tetap & stok dari SQLite', await p.evaluate(() => S.ctx
     await pl.close(); }
   ok('v13.6: layar Keuangan tidak melebar di HP (420 px)', await lebarPas(), await p.evaluate(() => [...document.querySelectorAll('#v-kas *')].filter(e => e.getBoundingClientRect().right > innerWidth + 1).slice(0, 6).map(e => e.tagName + '#' + e.id + '.' + e.className + ' ' + Math.round(e.getBoundingClientRect().right))));
 
+  /* ---- v13.7: menu Laporan → tab Keuangan: laporan satu per satu, saringan, PDF per laporan ---- */
+  await p.click('#nav-report'); await W(600);
+  ok('v13.7: menu Laporan punya tab "Keuangan" (akun Keuangan)', !(await hidden('#segRepKeu')) && (await T('#segRepKeu')) === 'Keuangan');
+  await p.click('#segRepJual'); await p.waitForSelector('#btnKeREKAP_JUAL', { timeout: 15000 }); await W(300);
+  ok('v13.7: tab Jual punya tombol "PDF rekap penjualan"', /PDF rekap penjualan/.test(await T('#btnKeREKAP_JUAL')));
+  await p.click('#btnKeREKAP_JUAL'); await p.waitForSelector('#lapJenis'); await p.waitForSelector('#lapIsi .kpis', { timeout: 15000 }); await W(500);
+  ok('v13.7: tombol itu membuka tab Keuangan dengan Rekap penjualan terpilih, chip Bulan ini / Bulan lalu / Tahun ini, saringan customer & status bayar',
+    (await p.$eval('#segRepKeu', e => e.classList.contains('on'))) && (await p.$eval('#lapJenis', e => e.value)) === 'REKAP_JUAL' && /Bulan ini/.test(await T('#lapCepatIni')) && /Bulan lalu/.test(await T('#lapCepatLalu')) && !!(await p.$('#lapPihak')) && !!(await p.$('#lapStatus')));
+  const dari40 = await p.evaluate(() => { const d = new Date(); d.setDate(d.getDate() - 40); return d.toISOString().slice(0, 10); });
+  await p.fill('#lapDari', dari40); await p.waitForSelector('#lapIsi .kpis', { timeout: 15000 }); await W(1200);
+  ok('v13.7: rekap penjualan 40 hari: SO uji ada (customer, Rp 1.000.000, 50 kg, sudah lunas → tanpa pill)', (await T('#lapIsi')).includes(CUS6) && /Rp 1\.000\.000/.test(await T('#lapIsi')) && /Total nilai/.test(await T('#lapIsi')), (await T('#lapIsi')).slice(0, 400));
+  ok('v13.7: pilihan customer terisi dari data', (await p.$$eval('#lapPihak option', o => o.map(x => x.value))).includes(CUS6));
+  await p.selectOption('#lapPihak', CUS6); await W(1500);
+  ok('v13.7: saring customer → hanya customer uji', (await p.$$eval('#lapIsi .kas-baris b', b => b.map(x => x.textContent))).every(n => n === CUS6) && (await p.$eval('#lapPihak', e => e.value)) === CUS6);
+  await p.selectOption('#lapStatus', 'BELUM'); await W(1500);
+  ok('v13.7: saring "Belum lunas" → SO uji yang sudah lunas hilang; setiap baris yang tersisa berlabel belum lunas / lewat tempo',
+    !(await T('#lapIsi')).includes('Rp 1.000.000') && await p.$$eval('#lapIsi .kas-baris', r => r.every(x => !!x.querySelector('.pill'))), (await T('#lapIsi')).slice(0, 300));
+  await p.selectOption('#lapStatus', 'SEMUA'); await W(1500);
+  await p.screenshot({ path: OUT + '/v137-rekap-jual.png', fullPage: true });
+  await p.click('#btnLapPdf'); await p.waitForSelector('#lapHasil a', { timeout: 15000 }); await W(300);
+  ok('v13.7: PDF rekap penjualan siap (LAP/REKAP_JUAL/…)', /PDF siap: LAP\/REKAP_JUAL\//.test(await T('#lapHasil')));
+  { const urlR = await p.$eval('#lapHasil a', a => a.href); const pl = await b.newPage({ viewport: { width: 1120, height: 800 } }); await pl.route('**/html2pdf*', r => r.fulfill({ path: H2P, contentType: 'application/javascript' }));
+    await pl.goto(urlR); await pl.waitForTimeout(800);
+    const tl = (await pl.textContent('body')).replace(/\s+/g, ' ');
+    ok('v13.7: halaman Rekap Penjualan: lembar lebar (A4 mendatar), kolom No / Tanggal / Customer / No. surat jalan / No. SO / Jumlah / Tempo / Bayar, baris "Filter: <customer>", SO uji, total',
+      (await pl.$eval('#lembar', e => e.classList.contains('lebar'))) && /REKAP PENJUALAN/.test(tl) && /No\. surat jalan/.test(tl) && /No\. SO/.test(tl) && /Tempo/.test(tl) && /Bayar/.test(tl) && tl.includes('Filter: ' + CUS6) && tl.includes(so6.noSo) && /1\.000\.000/.test(tl) && /Rincian per barang/.test(tl), tl.slice(0, 600));
+    await pl.screenshot({ path: OUT + '/v137-dok-rekap-jual.png', fullPage: true });
+    await pl.close(); }
+  await p.selectOption('#lapJenis', 'BAYAR_KELUAR'); await p.waitForSelector('#lapSumber'); await W(1500);
+  ok('v13.7: ganti ke Pengeluaran: nama customer tidak terbawa, ada saringan Jenis (PO saja / lain-lain saja)', (await p.$eval('#lapPihak', e => e.value)) === '' && (await p.$$eval('#lapSumber option', o => o.map(x => x.value).join())) === 'SEMUA,DOK,LAIN');
+  await p.selectOption('#lapSumber', 'LAIN'); await W(1500);
+  ok('v13.7: Pengeluaran lain-lain saja: PLN Rp 750.000 (Listrik & air)', /PLN/.test(await T('#lapIsi')) && /Rp 750\.000/.test(await T('#lapIsi')) && /Listrik & air/.test(await T('#lapIsi')), (await T('#lapIsi')).slice(0, 300));
+  await p.selectOption('#lapJenis', 'TAHUNAN'); await p.waitForSelector('#lapTahun'); await W(1500);
+  const bulanIni = await p.evaluate(() => T.id.bulan[new Date().getMonth()]);
+  ok('v13.7: Per bulan setahun: pilihan tahun, 12 bulan, total penjualan / pembelian', (await p.$$eval('#lapIsi .lap-tabel tr', r => r.length)) === 12 && (await T('#lapIsi')).includes(bulanIni) && /Total penjualan/.test(await T('#lapIsi')) && !(await p.$('#lapDari')));
+  await p.selectOption('#lapJenis', 'PIUTANG'); await p.waitForSelector('#lapLewat'); await W(1200);
+  ok('v13.7: Piutang: centang "Hanya yang lewat jatuh tempo" tersedia', /Hanya yang lewat jatuh tempo/.test(await T('#repBody .lap-saring')));
+  ok('v13.7: tab Keuangan di Laporan tidak melebar di HP (420 px)', await lebarPas());
+  await p.click('#segRepBeli'); await W(1500);
+  ok('v13.7: tab Beli punya tombol "PDF rekap pembelian"', /PDF rekap pembelian/.test(await T('#repBody')));
+
   /* ---- akses: SO saja, staf, dan keluar ---- */
   ok('v13.6: login Deny (SO saja)', /Deny/.test(await login('Deny', '3322')));
-  ok('v13.6: Deny: tile Keuangan tersembunyi, boleh lihat status bayar SO, tidak boleh mencatat', (await hidden('#tileKas')) && await p.evaluate(() => S.ctx.bisaKeuangan === false && S.ctx.lihatBayarSo === true && S.ctx.lihatBayarPo === false));
+  ok('v13.6/v13.7: Deny: tile Keuangan dan tab Laporan → Keuangan tersembunyi, boleh lihat status bayar SO, tidak boleh mencatat', (await hidden('#tileKas')) && (await hidden('#segRepKeu')) && await p.evaluate(() => S.ctx.bisaKeuangan === false && S.ctx.lihatBayarSo === true && S.ctx.lihatBayarPo === false));
   await p.click('#tileSo'); await W(600); await p.evaluate(() => segSo('selesai')); await p.waitForSelector(kSo); await W(400);
   ok('v13.6: Deny melihat "Lunas" dan "Status & pembayaran" di kartu SO, tanpa tombol "Catat pembayaran"', /Lunas/.test(await T(kSo + ' .rk-pills')) && !!(await p.$(kSo + ' .rk-kaki button[onclick^="bukaJalan"]')) && !(await p.$(kSo + ' button[onclick^="bukaBayar"]')));
   const tolak = async (fn, args) => { const r = await rpc(fn, args); return !r.ok; };

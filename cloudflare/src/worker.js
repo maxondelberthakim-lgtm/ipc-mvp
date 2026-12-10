@@ -262,7 +262,7 @@ function halamanLaporan(d, unduh, css) {
   .lap table{margin-bottom:6px;border:1px solid #9ca3af}.lap th,.lap td{border:1px solid #d1d5db;padding:6px 8px}.lap th{text-align:center}.lap td.c{text-align:center;white-space:nowrap}
   .lap tr.cicil td{color:#b91c1c}.lap tfoot td{border-top:2px solid #111}.lap .blok{break-inside:avoid;page-break-inside:avoid}
   .lap{min-width:756px}.ringkas{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:4px 0 8px}.ringkas>div{border:1px solid #e5e7eb;border-radius:8px;padding:10px 12px}.ringkas .k{font-size:11px;color:#6b7280;text-transform:uppercase;letter-spacing:.4px}.ringkas .v{font-size:16px;font-weight:700;font-variant-numeric:tabular-nums}
-  .ringkas .v.m{color:#b91c1c}`;
+  .ringkas .v.m{color:#b91c1c}.lap.lebar{min-width:1060px;max-width:1100px}.kop .small{white-space:pre-line}`;
   let sub = '', isi = '';
   if (jenis === 'PIUTANG' || jenis === 'HUTANG') {
     const piu = jenis === 'PIUTANG', pihak = piu ? 'customer' : 'supplier', noLabel = piu ? 'Nomor SO' : 'Nomor PO';
@@ -288,16 +288,42 @@ function halamanLaporan(d, unduh, css) {
       <div class="blok"><h2><span>Rincian</span></h2><table><tbody>` +
       (x.rincian || []).map((r, i) => `<tr><td class="c" style="width:5%">${i + 1}</td><td>${esc(r.kelompok)}</td><td class="c" style="width:14%">${r.arah === 'MASUK' ? 'masuk' : 'keluar'}</td><td class="n" style="width:24%">${rp(r.jumlah)}</td></tr>`).join('') +
       `</tbody></table></div><p class="small">Berisi pembayaran SO dan PO yang dicatat, ditambah pendapatan dan pengeluaran lain. Saldo awal tidak dihitung.</p>`;
-  } else {
-    const masuk = jenis === 'BAYAR_MASUK';
+  } else if (jenis === 'REKAP_JUAL' || jenis === 'REKAP_BELI') {
+    const jual = jenis === 'REKAP_JUAL', stBayar = { BELUM: 'belum dibayar', SEBAGIAN: 'dibayar sebagian', LUNAS: 'lunas', LEBIH: 'lunas', TANPA: '-' };
     sub = tglId(x.dari) + ' sampai ' + tglId(x.sampai);
-    isi = `<table><thead><tr><th style="width:5%">No</th><th style="width:13%">Tanggal</th><th style="width:20%">${masuk ? 'Nomor SO' : 'Nomor PO'}</th><th>${masuk ? 'Customer' : 'Supplier'}</th><th>Keterangan</th><th class="n" style="width:19%">Jumlah (Rp)</th></tr></thead><tbody>` +
-      ((x.baris || []).length ? x.baris.map((b, i) => `<tr><td class="c">${i + 1}</td><td class="c">${esc(tglPendekId(b.tanggal))}</td><td>${esc(b.ref)}</td><td>${esc(b.pihak)}</td><td>${esc([b.metode === 'TUNAI' ? 'tunai' : b.metode === 'GIRO' ? 'giro' : 'transfer', b.keterangan].filter(Boolean).join(' · '))}</td><td class="n">${angkaId(b.jumlah)}</td></tr>`).join('') : '<tr><td colspan="6" class="c">Tidak ada pembayaran pada rentang ini.</td></tr>') +
+    isi = `<div class="ringkas"><div><div class="k">Jumlah ${jual ? 'pengiriman' : 'penerimaan'}</div><div class="v">${(x.baris || []).length}</div></div><div><div class="k">Total kg</div><div class="v">${kg(x.totalKg)} kg</div></div><div><div class="k">Total nilai</div><div class="v">${rp(x.total)}</div></div></div>
+      <table><thead><tr><th style="width:4%">No</th><th style="width:9%">Tanggal</th><th>${jual ? 'Customer' : 'Supplier'}</th><th style="width:13%">No. surat jalan</th><th style="width:13%">${jual ? 'No. SO' : 'No. PO'}</th><th>Keterangan</th><th class="n" style="width:13%">Jumlah (Rp)</th><th style="width:10%">Tempo</th><th style="width:10%">Bayar</th></tr></thead><tbody>` +
+      ((x.baris || []).length ? x.baris.map((b, i) => `<tr><td class="c">${i + 1}</td><td class="c">${esc(tglPendekId(b.tanggal))}</td><td>${esc(b.pihak)}</td><td>${esc(b.nomor || '-')}</td><td>${esc(b.no)}</td><td>${(b.barang || []).map((g) => esc(g.nama) + ' ' + kg(g.kg) + ' kg').join('<br>')}</td><td class="n">${angkaId(b.jumlah)}</td><td class="c">${b.topHari ? 'Tempo ' + esc(b.topHari) + ' hari' : 'Cash'}</td><td class="c"${b.statusBayar === 'BELUM' || b.statusBayar === 'SEBAGIAN' ? ' style="color:#b91c1c"' : ''}>${esc(stBayar[b.statusBayar] || '-')}${b.lewatTempo ? '<br><b>lewat tempo</b>' : ''}</td></tr>`).join('')
+        : `<tr><td colspan="9" class="c">Tidak ada barang ${jual ? 'keluar' : 'masuk'} pada rentang ini.</td></tr>`) +
+      `</tbody><tfoot><tr><td colspan="5" style="text-align:center">Total</td><td>${kg(x.totalKg)} kg</td><td class="n">${rp(x.total)}</td><td colspan="2"></td></tr></tfoot></table>` +
+      ((x.perBarang || []).length ? `<div class="blok"><h2><span>Rincian per barang</span></h2><table><thead><tr><th style="width:5%">No</th><th>Barang</th><th class="n" style="width:20%">Kg</th><th class="n" style="width:24%">Jumlah (Rp)</th></tr></thead><tbody>` +
+        x.perBarang.map((g, i) => `<tr><td class="c">${i + 1}</td><td>${esc(g.nama)}</td><td class="n">${kg(g.kg)}</td><td class="n">${angkaId(g.jumlah)}</td></tr>`).join('') +
+        `</tbody><tfoot><tr><td colspan="2" style="text-align:center">Total</td><td class="n">${kg(x.totalKg)}</td><td class="n">${rp(x.total)}</td></tr></tfoot></table></div>` : '') +
+      (x.tanpaDokKg > 0 ? `<p class="small">Ada ${kg(x.tanpaDokKg)} kg ${jual ? 'barang keluar tanpa SO' : 'barang masuk tanpa PO'} pada rentang ini; tidak ada harganya sehingga tidak ikut di rekap.</p>` : '') +
+      (x.returKg > 0 ? `<p class="small">Retur ${jual ? 'dari customer' : 'ke supplier'} pada rentang ini: ${kg(x.returKg)} kg (tidak mengurangi rekap).</p>` : '') +
+      `<p class="small">Nilai = kg × harga ${jual ? 'SO' : 'PO / penerimaan'}. Status bayar per hari ini.</p>`;
+  } else if (jenis === 'TAHUNAN') {
+    const NB = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'], tt = x.total || {};
+    sub = 'Tahun ' + esc(x.tahun);
+    isi = `<div class="ringkas"><div><div class="k">Total penjualan</div><div class="v">${rp(tt.jual)}</div></div><div><div class="k">Total kg terjual</div><div class="v">${kg(tt.jualKg)} kg</div></div><div><div class="k">Total pembelian</div><div class="v">${rp(tt.beli)}</div></div></div>
+      <table><thead><tr><th style="width:5%">No</th><th>Bulan</th><th class="n">Kg terjual</th><th class="n">Penjualan (Rp)</th><th class="n">Kg dibeli</th><th class="n">Pembelian (Rp)</th><th class="n">Uang masuk (Rp)</th><th class="n">Uang keluar (Rp)</th></tr></thead><tbody>` +
+      (x.bulan || []).map((b, i) => `<tr><td class="c">${i + 1}.</td><td>${NB[i]}</td><td class="n">${b.jualKg ? kg(b.jualKg) : '-'}</td><td class="n">${b.jual ? angkaId(b.jual) : '-'}</td><td class="n">${b.beliKg ? kg(b.beliKg) : '-'}</td><td class="n">${b.beli ? angkaId(b.beli) : '-'}</td><td class="n">${b.masuk ? angkaId(b.masuk) : '-'}</td><td class="n">${b.keluar ? angkaId(b.keluar) : '-'}</td></tr>`).join('') +
+      `</tbody><tfoot><tr><td colspan="2" style="text-align:center">Total</td><td class="n">${kg(tt.jualKg)}</td><td class="n">${angkaId(tt.jual)}</td><td class="n">${kg(tt.beliKg)}</td><td class="n">${angkaId(tt.beli)}</td><td class="n">${angkaId(tt.masuk)}</td><td class="n">${angkaId(tt.keluar)}</td></tr></tfoot></table>
+      <p class="small">Penjualan = barang keluar × harga SO; pembelian = barang masuk dari PO × harga. Uang masuk / keluar = pembayaran yang dicatat (saldo awal tidak dihitung).</p>`;
+  } else {
+    const masuk = jenis === 'BAYAR_MASUK', met = (m) => m === 'TUNAI' ? 'tunai' : m === 'GIRO' ? 'giro' : 'transfer';
+    sub = tglId(x.dari) + ' sampai ' + tglId(x.sampai);
+    isi = `<table><thead><tr><th style="width:5%">No</th><th style="width:11%">Tanggal</th><th style="width:24%">${masuk ? 'Dari' : 'Dibayar ke'}</th><th>Keterangan</th><th style="width:9%">Cara</th><th class="n" style="width:17%">${masuk ? 'Masuk' : 'Keluar'} (Rp)</th></tr></thead><tbody>` +
+      ((x.baris || []).length ? x.baris.map((b, i) => `<tr><td class="c">${i + 1}</td><td class="c">${esc(tglPendekId(b.tanggal))}</td><td>${esc(b.pihak || '-')}</td><td>${esc(b.jenis === 'LAIN' ? [b.kategori, b.keterangan].filter(Boolean).join(' · ') : ['Pembayaran ' + b.ref, b.isi, b.keterangan].filter(Boolean).join(' · '))}</td><td class="c">${esc(met(b.metode))}</td><td class="n">${angkaId(b.jumlah)}</td></tr>`).join('') : '<tr><td colspan="6" class="c">Tidak ada catatan pada rentang ini.</td></tr>') +
       `</tbody><tfoot><tr><td colspan="5" style="text-align:center">Total</td><td class="n">${rp(x.total)}</td></tr></tfoot></table>`;
   }
-  return `<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=820"><title>${esc(d.judul)} — ${esc(per.nama || '')}</title><style>${css}${cssLap}</style></head><body>
+  const sr = x.saring || {}, NS = { BELUM: 'belum lunas saja', LUNAS: 'sudah lunas saja' }, NSum = { DOK: (jenis === 'BAYAR_MASUK' ? 'pembayaran SO' : 'pembayaran PO') + ' saja', LAIN: 'lain-lain saja' };
+  const saringTeks = [sr.pihak, NS[sr.status], sr.lewat ? 'hanya yang lewat jatuh tempo' : '', NSum[sr.sumber]].filter(Boolean).join(' · ');
+  if (saringTeks) sub += '\nFilter: ' + saringTeks;
+  const lebar = jenis === 'REKAP_JUAL' || jenis === 'REKAP_BELI' || jenis === 'TAHUNAN';
+  return `<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=${lebar ? 1120 : 820}"><title>${esc(d.judul)} — ${esc(per.nama || '')}</title><style>${css}${cssLap}${lebar ? '@page{size:A4 landscape}' : ''}</style></head><body>
 <div class="bar"><b>${esc(d.judul)}</b><button id="btnPdf" onclick="unduhPdf()">Download PDF</button><button class="sec" onclick="window.print()">Cetak</button></div>
-<div class="sheet lap" id="lembar">
+<div class="sheet lap${lebar ? ' lebar' : ''}" id="lembar">
   <div class="kop"><div><h1>${esc(per.nama || 'H-Plast')}</h1><div class="p">${esc([per.alamat, per.telp, per.email].filter(Boolean).join('\n'))}</div></div>
     <div style="text-align:right"><div style="font-size:19px;font-weight:800;color:#0f766e">${esc(d.judul)}</div><div class="small">${esc(sub)}</div></div></div>
   ${isi}
@@ -305,13 +331,13 @@ function halamanLaporan(d, unduh, css) {
 </div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
 <script>
-var NAMA_PDF = ${JSON.stringify((d.judul + ' ' + (jenis === 'PIUTANG' || jenis === 'HUTANG' ? x.per : x.dari + '_' + x.sampai)).replace(/[^A-Za-z0-9 _-]+/g, '-').replace(/\s+/g, '_') + '.pdf')};
+var NAMA_PDF = ${JSON.stringify((d.judul + ' ' + (jenis === 'PIUTANG' || jenis === 'HUTANG' ? x.per : jenis === 'TAHUNAN' ? '' : x.dari + '_' + x.sampai) + (sr.pihak ? ' ' + sr.pihak : '')).replace(/[^A-Za-z0-9 _-]+/g, '-').replace(/\s+/g, '_') + '.pdf')};
 function unduhPdf(){
   var b = document.getElementById('btnPdf');
   if (!window.html2pdf) { window.print(); return; }
   b.disabled = true; b.textContent = 'Menyiapkan PDF…';
   html2pdf().set({ margin: [10, 10, 12, 10], filename: NAMA_PDF, image: { type: 'jpeg', quality: 0.96 },
-    html2canvas: { scale: 2, useCORS: true, backgroundColor: '#ffffff' }, jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
+    html2canvas: { scale: 2, useCORS: true, backgroundColor: '#ffffff' }, jsPDF: { unit: 'mm', format: 'a4', orientation: '${lebar ? 'landscape' : 'portrait'}' },
     pagebreak: { mode: ['css', 'legacy'] } })
     .from(document.getElementById('lembar')).save()
     .then(function(){ b.disabled = false; b.textContent = 'Download PDF'; })

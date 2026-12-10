@@ -141,11 +141,11 @@ console.log('— Laporan —');
   const masuk=3000000+3000000+4000000+2000000+500000+750000, keluar=5000000+2500000;
   ok('arus kas: masuk & keluar = jumlah semua baris aktif (yang batal tidak ikut), bersih benar', k.masuk===masuk && k.keluar===keluar && k.bersih===masuk-keluar, [k.masuk, masuk, k.keluar, keluar]);
   ok('arus kas: rincian per kelompok (customer, supplier, kategori lain)', k.rincian.some(r=>/customer/.test(r.kelompok) && r.arah==='MASUK') && k.rincian.some(r=>/supplier/.test(r.kelompok) && r.jumlah===5000000) && k.rincian.some(r=>r.kelompok==='Perawatan mesin' && r.jumlah===2500000), k.rincian);
-  const bm=ctx.laporanKeuangan(YS,{jenis:'BAYAR_MASUK', dari:hari, sampai:hari});
+  const bm=ctx.laporanKeuangan(YS,{jenis:'BAYAR_MASUK', dari:hari, sampai:hari, sumber:'DOK'});
   ok('pembayaran diterima hari ini: 5 baris SO', bm.baris.length===5 && bm.total===12500000, [bm.baris.length, bm.total]);
   tolak('rentang terbalik ditolak', ()=>ctx.laporanKeuangan(YS,{jenis:'KAS', dari:hari, sampai:geser(-3)}), /sebelum/);
   const d=ctx.buatLaporanKeuangan({jenis:'PIUTANG'}, YS), pub=ctx.ambilDokumenPublik_(d.token);
-  ok('laporan piutang jadi dokumen ber-token: jenis LAPORAN, data ikut', d.ok && /^LAP\/PIUTANG\//.test(d.nomor) && pub && pub.jenis==='LAPORAN' && pub.laporan==='PIUTANG' && pub.data.total===1500000 && pub.judul==='LAPORAN PIUTANG', pub && [pub.jenis, pub.laporan]);
+  ok('laporan piutang jadi dokumen ber-token: jenis LAPORAN, data ikut', d.ok && /^LAP\/PIUTANG\//.test(d.nomor) && pub && pub.jenis==='LAPORAN' && pub.laporan==='PIUTANG' && pub.data.total===1500000 && pub.judul==='LAPORAN PIUTANG DAGANG', pub && [pub.jenis, pub.laporan]);
   const d2=ctx.buatLaporanKeuangan({jenis:'KAS', dari:geser(-1), sampai:hari}, YS);
   ok('laporan arus kas jadi dokumen: nomor berbeda, masuk/keluar ikut', d2.nomor!==d.nomor && ctx.ambilDokumenPublik_(d2.token).data.masuk===masuk); }
 

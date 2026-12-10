@@ -351,9 +351,102 @@ function dataArusKas_(dari, sampai) {
     .sort(function (a, b) { return a.arah === b.arah ? b.jumlah - a.jumlah : (a.arah === ARAH_KAS.MASUK ? -1 : 1); });
   return { dari: dari, sampai: sampai, baris: baris, masuk: bulat_(masuk, 0), keluar: bulat_(keluar, 0), bersih: bulat_(masuk - keluar, 0), rincian: rincian };
 }
+/* ---------- v13.7 (James 9 Des): laporan seperti buatan akuntansi, satu per satu, dengan saringan ---------- */
+var STATUS_SARING = { SEMUA: 'SEMUA', BELUM: 'BELUM', LUNAS: 'LUNAS' };
+function cocokStatusBayar_(st, f) {
+  if (f === STATUS_SARING.LUNAS) return st === 'LUNAS' || st === 'LEBIH';
+  if (f === STATUS_SARING.BELUM) return st === 'BELUM' || st === 'SEBAGIAN';
+  return true;
+}
+/** { No_SO / No_PO: 'Polybag KW 2.000 kg, …' } — isi barang satu dokumen untuk keterangan pembayaran (baris yang tidak dibatalkan). */
+function petaIsiDok_(jenis) {
+  var po = jenis === JENIS_KAS.PO, kg = {};
+  baca_(po ? SHEET.PO : SHEET.SO).forEach(function (r) {
+    if (r.Status === STATUS_PO.DIBATALKAN) return;
+    var no = String(po ? r.No_PO : r.No_SO || ''); if (!no) return;
+    var x = kg[no] || (kg[no] = {}), nama = String(r.Nama_Item || r.Kode_Item || '');
+    x[nama] = (x[nama] || 0) + angka_(r.Qty_Kg);
+  });
+  var out = {};
+  Object.keys(kg).forEach(function (no) { out[no] = Object.keys(kg[no]).map(function (n) { return n + ' ' + kgTeks_(kg[no][n]) + ' kg'; }).join(', '); });
+  return out;
+}
+function burukBayar_(a, b) { var u = ['BELUM', 'SEBAGIAN', 'TANPA', 'LUNAS', 'LEBIH']; return u.indexOf(a) <= u.indexOf(b) ? a : b; }
+function kgTeks_(n) { var v = bulat_(angka_(n), 2); var s = String(Math.floor(Math.abs(v))).replace(/\B(?=(\d{3})+(?!\d))/g, '.'); var d = Math.round((Math.abs(v) % 1) * 100); return (v < 0 ? '−' : '') + s + (d ? ',' + (d < 10 ? '0' + d : String(d)).replace(/0$/, '') : ''); }
+function urutNama_(obj) { return Object.keys(obj).filter(Boolean).sort(function (a, b) { return a.localeCompare(b); }); }
+
 /**
- * p = { jenis:'PIUTANG'|'HUTANG'|'KAS'|'BAYAR_MASUK'|'BAYAR_KELUAR', dari, sampai }
- * PIUTANG / HUTANG = posisi hari ini; KAS = arus kas dalam rentang; BAYAR_MASUK / BAYAR_KELUAR = pembayaran SO / PO yang sudah diterima / dibayar dalam rentang.
+ * Rekap penjualan (barang keluar ke customer) / pembelian (barang masuk dari supplier) dalam rentang, satu baris per surat jalan + dokumen,
+ * seperti rekap faktur akuntansi. Nilai = kg × harga SO (sama dengan laporan bulanan) / kg × harga penerimaan (harga PO kalau kosong).
+ */
+function dataRekap_(jenis, dari, sampai, p) {
+  var jual = jenis === JENIS_KAS.SO, byId = {}, hariIni = tglStr_(new Date());
+  baca_(jual ? SHEET.SO : SHEET.PO).forEach(function (r) { byId[r.ID] = r; });
+  var dok = petaDokKas_(jenis), pb = petaBayar_(jenis), infoNo = {}, grup = {}, perBarang = {}, pihakSet = {}, tanpaDokKg = 0, returKg = 0;
+  var info = function (no) { return infoNo[no] || (infoNo[no] = dok[no] ? infoBayar_(dok[no], pb[no], hariIni) : { status: 'TANPA' }); };
+  baca_(jual ? SHEET.PENGIRIMAN : SHEET.PENERIMAAN).forEach(function (r) {
+    if (!dihitung_(r)) return;
+    var tg = String(r.Tanggal || '').slice(0, 10); if (tg < dari || tg > sampai) return;
+    var q = angka_(r.Qty_Kg);
+    if (r.Jenis !== (jual ? JENIS_PENGIRIMAN.KELUAR : JENIS_PENERIMAAN.MASUK)) { returKg += q; return; }
+    var d = byId[jual ? r.ID_SO : r.ID_PO];
+    if (!d) { tanpaDokKg += q; return; }
+    var no = String(jual ? d.No_SO : d.No_PO), pihak = String((jual ? (r.Customer || d.Customer) : (r.Supplier || d.Supplier)) || '');
+    pihakSet[pihak] = 1;
+    if (p.pihak && pihak !== p.pihak) return;
+    var ib = info(no);
+    if (!cocokStatusBayar_(ib.status, p.status)) return;
+    var harga = jual ? angka_(d.Harga_Per_Kg) : (angka_(r.Harga_Per_Kg) || angka_(d.Harga_Per_Kg)), nama = String(r.Nama_Item || d.Nama_Item || r.Kode_Item || '');
+    /* satu baris per surat jalan (seperti satu faktur di rekap akuntansi); SJ dengan dua SO → nomor SO digabung, status bayar = yang terburuk */
+    var k = tg + '|' + (String(r.No_Surat_Jalan || '') || no) + '|' + pihak;
+    var g = grup[k] || (grup[k] = { tanggal: tg, nomor: String(r.No_Surat_Jalan || ''), no: no, nos: {}, pihak: pihak, kg: 0, jumlah: 0, barang: {},
+                                    topHari: angka_(d.TOP_Hari), statusBayar: ib.status, lewatTempo: false });
+    if (!g.nos[no]) { g.nos[no] = 1; g.no = Object.keys(g.nos).join(', '); g.topHari = Math.max(g.topHari, angka_(d.TOP_Hari)); g.statusBayar = burukBayar_(g.statusBayar, ib.status); }
+    if (ib.lewatTempo) g.lewatTempo = true;
+    g.kg += q; g.jumlah += q * harga; g.barang[nama] = (g.barang[nama] || 0) + q;
+    var b = perBarang[nama] || (perBarang[nama] = { nama: nama, kg: 0, jumlah: 0 }); b.kg += q; b.jumlah += q * harga;
+  });
+  var totalKg = 0, total = 0;
+  var baris = Object.keys(grup).sort().map(function (k) {
+    var g = grup[k]; g.kg = bulat_(g.kg, 2); g.jumlah = bulat_(g.jumlah, 0); totalKg += g.kg; total += g.jumlah;
+    delete g.nos;
+    g.barang = Object.keys(g.barang).map(function (n) { return { nama: n, kg: bulat_(g.barang[n], 2) }; });
+    return g;
+  });
+  return { dari: dari, sampai: sampai, baris: baris, totalKg: bulat_(totalKg, 2), total: bulat_(total, 0),
+           perBarang: Object.keys(perBarang).map(function (n) { var b = perBarang[n]; return { nama: n, kg: bulat_(b.kg, 2), jumlah: bulat_(b.jumlah, 0) }; }).sort(function (a, b) { return b.kg - a.kg; }),
+           tanpaDokKg: bulat_(tanpaDokKg, 2), returKg: bulat_(returKg, 2), pihakList: urutNama_(pihakSet) };
+}
+/** Per bulan dalam satu tahun: kg terjual, nilai penjualan, nilai pembelian, uang masuk, uang keluar (saldo awal tidak dihitung). */
+function dataTahunan_(tahun) {
+  var bln = []; for (var i = 0; i < 12; i++) bln.push({ bulan: tahun + '-' + (i < 9 ? '0' : '') + (i + 1), jualKg: 0, jual: 0, beliKg: 0, beli: 0, masuk: 0, keluar: 0 });
+  var idx = function (tg) { tg = String(tg || ''); return tg.slice(0, 4) === String(tahun) ? Number(tg.slice(5, 7)) - 1 : -1; };
+  var so = {}, po = {}; baca_(SHEET.SO).forEach(function (r) { so[r.ID] = r; }); baca_(SHEET.PO).forEach(function (r) { po[r.ID] = r; });
+  baca_(SHEET.PENGIRIMAN).forEach(function (r) {
+    var i = idx(r.Tanggal); if (i < 0 || !dihitung_(r) || r.Jenis !== JENIS_PENGIRIMAN.KELUAR) return;
+    var q = angka_(r.Qty_Kg); bln[i].jualKg += q; if (so[r.ID_SO]) bln[i].jual += q * angka_(so[r.ID_SO].Harga_Per_Kg);
+  });
+  baca_(SHEET.PENERIMAAN).forEach(function (r) {
+    var i = idx(r.Tanggal); if (i < 0 || !dihitung_(r) || r.Jenis !== JENIS_PENERIMAAN.MASUK || !po[r.ID_PO]) return;
+    var q = angka_(r.Qty_Kg); bln[i].beliKg += q; bln[i].beli += q * (angka_(r.Harga_Per_Kg) || angka_(po[r.ID_PO].Harga_Per_Kg));
+  });
+  baca_(SHEET.KAS).forEach(function (r) {
+    var i = idx(r.Tanggal); if (i < 0 || r.Status === STATUS_KAS.DIBATALKAN || r.Metode === METODE_SALDO_AWAL) return;
+    if (r.Arah === ARAH_KAS.MASUK) bln[i].masuk += angka_(r.Jumlah); else bln[i].keluar += angka_(r.Jumlah);
+  });
+  var tot = { jualKg: 0, jual: 0, beliKg: 0, beli: 0, masuk: 0, keluar: 0 };
+  bln.forEach(function (b) { ['jualKg', 'beliKg'].forEach(function (k) { b[k] = bulat_(b[k], 2); tot[k] += b[k]; }); ['jual', 'beli', 'masuk', 'keluar'].forEach(function (k) { b[k] = bulat_(b[k], 0); tot[k] += b[k]; }); });
+  Object.keys(tot).forEach(function (k) { tot[k] = bulat_(tot[k], /Kg$/.test(k) ? 2 : 0); });
+  return { tahun: String(tahun), bulan: bln, total: tot };
+}
+
+/**
+ * p = { jenis, dari, sampai, tahun, pihak, status ('SEMUA'|'BELUM'|'LUNAS'), lewat (true), sumber ('SEMUA'|'DOK'|'LAIN') }
+ *  PIUTANG / HUTANG = posisi hari ini (saring: pihak, hanya lewat jatuh tempo)
+ *  KAS = arus kas dalam rentang (saring: pihak)
+ *  BAYAR_MASUK / BAYAR_KELUAR = uang masuk / keluar dalam rentang (saring: pihak, sumber SO-PO / lain-lain)
+ *  REKAP_JUAL / REKAP_BELI = barang keluar / masuk dalam rentang dengan nilainya (saring: pihak, status bayar)
+ *  TAHUNAN = per bulan dalam satu tahun
  */
 function laporanKeuangan(ident, p) {
   var u = penggunaSaatIni_(ident);
@@ -362,28 +455,71 @@ function laporanKeuangan(ident, p) {
 }
 function susunLaporanKeuangan_(p) {
   p = p || {};
-  var jenis = String(p.jenis || 'PIUTANG').toUpperCase();
+  var jenis = String(p.jenis || 'PIUTANG').toUpperCase(), pihak = String(p.pihak || '').trim();
+  var status = STATUS_SARING[String(p.status || '').toUpperCase()] || STATUS_SARING.SEMUA;
+  var sumber = { DOK: 'DOK', LAIN: 'LAIN' }[String(p.sumber || '').toUpperCase()] || 'SEMUA';
+  var saring = { pihak: pihak, status: status, lewat: !!p.lewat, sumber: sumber };
+  var d;
   if (jenis === 'PIUTANG' || jenis === 'HUTANG') {
-    var d = dataTagihan_(jenis === 'PIUTANG' ? JENIS_KAS.SO : JENIS_KAS.PO); d.jenis = jenis; return d;
+    d = dataTagihan_(jenis === 'PIUTANG' ? JENIS_KAS.SO : JENIS_KAS.PO);
+    d.pihakList = urutNama_(d.grup.reduce(function (o, g) { o[g.pihak] = 1; return o; }, {}));
+    if (pihak || p.lewat) {
+      d.grup = d.grup.filter(function (g) { return !pihak || g.pihak === pihak; }).map(function (g) {
+        if (!p.lewat) return g;
+        var dk = g.dok.filter(function (x) { return x.lewatTempo; });
+        return { pihak: g.pihak, dok: dk, total: bulat_(dk.reduce(function (s, x) { return s + x.sisa; }, 0), 0), lewat: g.lewat };
+      }).filter(function (g) { return g.dok.length; });
+      d.total = bulat_(d.grup.reduce(function (s, g) { return s + g.total; }, 0), 0);
+      d.lewat = bulat_(d.grup.reduce(function (s, g) { return s + g.lewat; }, 0), 0);
+      d.uangMuka = p.lewat ? [] : d.uangMuka.filter(function (m) { return !pihak || m.pihak === pihak; });
+      d.totalUangMuka = bulat_(d.uangMuka.reduce(function (s, m) { return s + m.uangMuka; }, 0), 0);
+    }
+  } else if (jenis === 'TAHUNAN') {
+    var th = /^\d{4}$/.test(String(p.tahun || '')) ? String(p.tahun) : tglStr_(new Date()).slice(0, 4);
+    d = dataTahunan_(th);
+  } else {
+    var rt = rentangKas_(p);
+    if (jenis === 'KAS') {
+      d = dataArusKas_(rt.dari, rt.sampai);
+      d.pihakList = urutNama_(d.baris.reduce(function (o, b) { o[b.pihak] = 1; return o; }, {}));
+      if (pihak) {
+        d.baris = d.baris.filter(function (b) { return b.pihak === pihak; });
+        var ms = 0, kl = 0, rc = {};
+        d.baris.forEach(function (b) { if (b.arah === ARAH_KAS.MASUK) ms += b.jumlah; else kl += b.jumlah; var k = b.arah + '|' + b.kelompok; rc[k] = (rc[k] || 0) + b.jumlah; });
+        d.masuk = bulat_(ms, 0); d.keluar = bulat_(kl, 0); d.bersih = bulat_(ms - kl, 0);
+        d.rincian = Object.keys(rc).map(function (k) { var s = k.split('|'); return { arah: s[0], kelompok: s.slice(1).join('|'), jumlah: bulat_(rc[k], 0) }; });
+      }
+    } else if (jenis === 'BAYAR_MASUK' || jenis === 'BAYAR_KELUAR') {
+      var masuk = jenis === 'BAYAR_MASUK', jk = masuk ? JENIS_KAS.SO : JENIS_KAS.PO, isi = petaIsiDok_(jk), total = 0, ps = {};
+      var rows = baca_(SHEET.KAS).filter(function (r) {
+        if (r.Status === STATUS_KAS.DIBATALKAN || r.Metode === METODE_SALDO_AWAL) return false;
+        if (r.Arah !== (masuk ? ARAH_KAS.MASUK : ARAH_KAS.KELUAR)) return false;
+        if (r.Jenis !== jk && r.Jenis !== JENIS_KAS.LAIN) return false;
+        if (String(r.Tanggal) < rt.dari || String(r.Tanggal) > rt.sampai) return false;
+        ps[String(r.Pihak || '')] = 1;
+        if (sumber === 'DOK' && r.Jenis !== jk) return false;
+        if (sumber === 'LAIN' && r.Jenis !== JENIS_KAS.LAIN) return false;
+        return !pihak || String(r.Pihak || '') === pihak;
+      }).map(function (r) {
+        total += angka_(r.Jumlah);
+        return { tanggal: r.Tanggal, jenis: r.Jenis, ref: r.Ref || '', pihak: r.Pihak || '', jumlah: angka_(r.Jumlah), metode: r.Metode || '', kategori: r.Kategori || '',
+                 isi: r.Jenis === jk ? (isi[String(r.Ref || '')] || '') : '', keterangan: r.Keterangan || '' };
+      }).sort(function (a, b) { return String(a.tanggal).localeCompare(String(b.tanggal)); });
+      d = { dari: rt.dari, sampai: rt.sampai, baris: rows, total: bulat_(total, 0), pihakList: urutNama_(ps) };
+    } else if (jenis === 'REKAP_JUAL' || jenis === 'REKAP_BELI') {
+      d = dataRekap_(jenis === 'REKAP_JUAL' ? JENIS_KAS.SO : JENIS_KAS.PO, rt.dari, rt.sampai, { pihak: pihak, status: status });
+    } else throw new Error('Jenis laporan tidak dikenal: ' + jenis);
   }
-  var rt = rentangKas_(p);
-  if (jenis === 'KAS') { var k = dataArusKas_(rt.dari, rt.sampai); k.jenis = jenis; return k; }
-  if (jenis === 'BAYAR_MASUK' || jenis === 'BAYAR_KELUAR') {
-    var jk = jenis === 'BAYAR_MASUK' ? JENIS_KAS.SO : JENIS_KAS.PO, total = 0;
-    var rows = baca_(SHEET.KAS).filter(function (r) {
-      return r.Jenis === jk && r.Status !== STATUS_KAS.DIBATALKAN && r.Metode !== METODE_SALDO_AWAL && String(r.Tanggal) >= rt.dari && String(r.Tanggal) <= rt.sampai;
-    }).map(function (r) { total += angka_(r.Jumlah); return { tanggal: r.Tanggal, ref: r.Ref, pihak: r.Pihak, jumlah: angka_(r.Jumlah), metode: r.Metode, keterangan: r.Keterangan || '' }; })
-      .sort(function (a, b) { return String(a.tanggal).localeCompare(String(b.tanggal)); });
-    return { jenis: jenis, dari: rt.dari, sampai: rt.sampai, baris: rows, total: bulat_(total, 0) };
-  }
-  throw new Error('Jenis laporan tidak dikenal: ' + jenis);
+  d.jenis = jenis; d.saring = saring;
+  return d;
 }
 /** Simpan laporan sebagai dokumen ber-token (halaman cetak / PDF di /dok/<token>, bisa dikirim lewat WA). Laporan lama jenis yang sama tidak diganti. */
 function buatLaporanKeuangan(p, ident) {
   var u = penggunaSaatIni_(ident);
   wajibKeuangan_(u);
   var data = susunLaporanKeuangan_(p);
-  var judul = { PIUTANG: 'LAPORAN PIUTANG', HUTANG: 'LAPORAN HUTANG', KAS: 'LAPORAN ARUS KAS', BAYAR_MASUK: 'PEMBAYARAN DITERIMA', BAYAR_KELUAR: 'PEMBAYARAN KE SUPPLIER' }[data.jenis];
+  var judul = { PIUTANG: 'LAPORAN PIUTANG DAGANG', HUTANG: 'LAPORAN HUTANG DAGANG', KAS: 'LAPORAN ARUS KAS', BAYAR_MASUK: 'LAPORAN UANG MASUK', BAYAR_KELUAR: 'LAPORAN PENGELUARAN',
+                REKAP_JUAL: 'REKAP PENJUALAN', REKAP_BELI: 'REKAP PEMBELIAN', TAHUNAN: 'TOTAL PENJUALAN & PEMBELIAN ' + (data.tahun || '') }[data.jenis];
   var hariIni = tglStr_(new Date());
   var lock = LockService.getScriptLock();
   lock.waitLock(20000);
