@@ -264,7 +264,24 @@ function halamanLaporan(d, unduh, css) {
   .lap{min-width:756px}.ringkas{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:4px 0 8px}.ringkas>div{border:1px solid #e5e7eb;border-radius:8px;padding:10px 12px}.ringkas .k{font-size:11px;color:#6b7280;text-transform:uppercase;letter-spacing:.4px}.ringkas .v{font-size:16px;font-weight:700;font-variant-numeric:tabular-nums}
   .ringkas .v.m{color:#b91c1c}.lap.lebar{min-width:1060px;max-width:1100px}.kop .small{white-space:pre-line}`;
   let sub = '', isi = '';
-  if (jenis === 'PIUTANG' || jenis === 'HUTANG') {
+  if (jenis === 'UMUM') {
+    /* v13.8: laporan per tab menu Laporan (Laporan.gs) — satu bentuk: ringkas + tabel + catatan */
+    const sel = (v, f) => v === '' || v === null || v === undefined ? '' : f === 'tgl' ? esc(tglPendekId(v)) : f === 'kg' ? kg(v) : f === 'rp' ? angkaId(v) : f === 'pct' ? esc(String(v).replace('.', ',')) + ' %' : f === 'n' ? esc(Number(v).toLocaleString('id-ID')) : esc(v);
+    const nilaiR = (r) => r.fmt === 'kg' ? kg(r.nilai) + ' kg' : r.fmt === 'rp' ? rp(r.nilai) : r.fmt === 'pct' ? esc(String(r.nilai).replace('.', ',')) + ' %' : esc(Number(r.nilai || 0).toLocaleString('id-ID'));
+    const kanan = (f) => f === 'kg' || f === 'rp' || f === 'n' || f === 'pct';
+    const rg = x.ringkas || [];
+    sub = x.sub || '';
+    isi = (rg.length ? `<div class="ringkas" style="grid-template-columns:repeat(${Math.min(rg.length, 4)},1fr)">` + rg.map((r) => `<div><div class="k">${esc(r.label)}</div><div class="v${Number(r.nilai) < 0 ? ' m' : ''}">${nilaiR(r)}</div></div>`).join('') + '</div>' : '') +
+      (x.tabel || []).map((t) => {
+        const kol = t.kolom || [];
+        return `<div${(t.baris || []).length < 25 ? ' class="blok"' : ''}>${t.judul ? `<h2><span>${esc(t.judul)}</span></h2>` : ''}<table><thead><tr><th style="width:4%">No</th>` +
+          kol.map((c) => `<th${kanan(c.fmt) ? ' class="n"' : ''}>${esc(c.label)}${c.fmt === 'rp' ? ' (Rp)' : ''}</th>`).join('') + '</tr></thead><tbody>' +
+          ((t.baris || []).length ? t.baris.map((b, i) => `<tr><td class="c">${i + 1}</td>` + kol.map((c, j) => `<td${kanan(c.fmt) ? ' class="n"' : c.fmt === 'tgl' ? ' class="c"' : ''}${(c.fmt === 'kg' || c.fmt === 'rp') && Number(b[j]) < 0 ? ' style="color:#b91c1c"' : ''}>${sel(b[j], c.fmt)}</td>`).join('') + '</tr>').join('')
+            : `<tr><td colspan="${kol.length + 1}" class="c">Tidak ada data pada saringan ini.</td></tr>`) + '</tbody>' +
+          (t.total && (t.baris || []).length ? '<tfoot><tr><td></td>' + kol.map((c, j) => `<td${kanan(c.fmt) ? ' class="n"' : ''}>${j === 0 ? esc(t.total[0]) : sel(t.total[j], c.fmt)}</td>`).join('') + '</tr></tfoot>' : '') + '</table></div>';
+      }).join('') +
+      (x.catatan || []).map((c) => `<p class="small">${esc(c)}</p>`).join('');
+  } else if (jenis === 'PIUTANG' || jenis === 'HUTANG') {
     const piu = jenis === 'PIUTANG', pihak = piu ? 'customer' : 'supplier', noLabel = piu ? 'Nomor SO' : 'Nomor PO';
     sub = 'Posisi per ' + tglId(x.per);
     isi = `<div class="ringkas"><div><div class="k">Total ${piu ? 'piutang' : 'hutang'}</div><div class="v">${rp(x.total)}</div></div><div><div class="k">Sudah lewat jatuh tempo</div><div class="v${x.lewat > 0 ? ' m' : ''}">${rp(x.lewat)}</div></div><div><div class="k">Uang muka ${piu ? 'dari customer' : 'ke supplier'}</div><div class="v">${rp(x.totalUangMuka)}</div></div></div>` +
@@ -318,9 +335,9 @@ function halamanLaporan(d, unduh, css) {
       `</tbody><tfoot><tr><td colspan="5" style="text-align:center">Total</td><td class="n">${rp(x.total)}</td></tr></tfoot></table>`;
   }
   const sr = x.saring || {}, NS = { BELUM: 'belum lunas saja', LUNAS: 'sudah lunas saja' }, NSum = { DOK: (jenis === 'BAYAR_MASUK' ? 'pembayaran SO' : 'pembayaran PO') + ' saja', LAIN: 'lain-lain saja' };
-  const saringTeks = [sr.pihak, NS[sr.status], sr.lewat ? 'hanya yang lewat jatuh tempo' : '', NSum[sr.sumber]].filter(Boolean).join(' · ');
+  const saringTeks = jenis === 'UMUM' ? (sr.teks || '') : [sr.pihak, NS[sr.status], sr.lewat ? 'hanya yang lewat jatuh tempo' : '', NSum[sr.sumber]].filter(Boolean).join(' · ');
   if (saringTeks) sub += '\nFilter: ' + saringTeks;
-  const lebar = jenis === 'REKAP_JUAL' || jenis === 'REKAP_BELI' || jenis === 'TAHUNAN';
+  const lebar = jenis === 'REKAP_JUAL' || jenis === 'REKAP_BELI' || jenis === 'TAHUNAN' || (jenis === 'UMUM' && !!x.lebar);
   return `<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=${lebar ? 1120 : 820}"><title>${esc(d.judul)} — ${esc(per.nama || '')}</title><style>${css}${cssLap}${lebar ? '@page{size:A4 landscape}' : ''}</style></head><body>
 <div class="bar"><b>${esc(d.judul)}</b><button id="btnPdf" onclick="unduhPdf()">Download PDF</button><button class="sec" onclick="window.print()">Cetak</button></div>
 <div class="sheet lap${lebar ? ' lebar' : ''}" id="lembar">
@@ -331,7 +348,7 @@ function halamanLaporan(d, unduh, css) {
 </div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
 <script>
-var NAMA_PDF = ${JSON.stringify((d.judul + ' ' + (jenis === 'PIUTANG' || jenis === 'HUTANG' ? x.per : jenis === 'TAHUNAN' ? '' : x.dari + '_' + x.sampai) + (sr.pihak ? ' ' + sr.pihak : '')).replace(/[^A-Za-z0-9 _-]+/g, '-').replace(/\s+/g, '_') + '.pdf')};
+var NAMA_PDF = ${JSON.stringify((jenis === 'UMUM' ? d.judul + ' ' + d.tanggal + (sr.teks ? ' ' + sr.teks : '') : d.judul + ' ' + (jenis === 'PIUTANG' || jenis === 'HUTANG' ? x.per : jenis === 'TAHUNAN' ? '' : x.dari + '_' + x.sampai) + (sr.pihak ? ' ' + sr.pihak : '')).replace(/[^A-Za-z0-9 _-]+/g, '-').replace(/\s+/g, '_') + '.pdf')};
 function unduhPdf(){
   var b = document.getElementById('btnPdf');
   if (!window.html2pdf) { window.print(); return; }
