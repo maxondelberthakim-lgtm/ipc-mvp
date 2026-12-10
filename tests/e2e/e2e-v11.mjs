@@ -1042,6 +1042,63 @@ ok('setelah reload: sesi tetap & stok dari SQLite', await p.evaluate(() => S.ctx
   await p.click('#segRepBeli'); await W(1500);
   ok('v13.7: tab Beli punya tombol "PDF rekap pembelian"', /PDF rekap pembelian/.test(await T('#repBody')));
 
+  /* ---- v13.8: setiap tab Laporan punya "Laporan & PDF" sendiri (bukan satu daftar panjang) ---- */
+  await p.click('#segRepProduksi'); await p.waitForSelector('#lmJenis', { timeout: 15000 }); await W(800);
+  const opsi = async () => p.$$eval('#lmJenis option', o => o.map(x => x.value));
+  ok('v13.8: tab Produksi: pilihan "Laporan & PDF" berisi Ringkasan + 6 laporan produksi saja; ringkasan layar tetap tampil',
+    (await opsi()).join() === ',PROD_SHIFT,PROD_HARIAN,PROD_OPERATOR,PROD_BAHAN,PROD_KUALITAS,PROD_SUSUT' && /Laporan & PDF/.test(await T('#lmKartu')) && !(await hidden('#repBody')), await opsi());
+  await p.selectOption('#lmJenis', 'PROD_SHIFT'); await p.waitForSelector('#lmIsi .kpis, #lmIsi .empty', { timeout: 15000 }); await W(600);
+  ok('v13.8: Rekap laporan shift: ringkasan layar disembunyikan, chip Bulan ini / Bulan lalu / Tahun ini, saringan shift, tombol Buat PDF',
+    (await hidden('#repBody')) && /Bulan ini/.test(await T('#lmCepatIni')) && (await p.$$eval('#lmShift option', o => o.map(x => x.value).join())) === ',1,2' && /Buat PDF/.test(await T('#btnLmPdf')));
+  await p.click('#lmCepatTahun'); await p.waitForSelector('#lmIsi .kpis, #lmIsi .empty', { timeout: 15000 }); await W(800);
+  ok('v13.8: rekap shift setahun: tabel bertanggal dengan kolom Operator blowing / Polybag / BS', /Operator blowing/.test(await T('#lmIsi')) && /Polybag/.test(await T('#lmIsi')) && /Jumlah shift/.test(await T('#lmIsi')), (await T('#lmIsi')).slice(0, 300));
+  ok('v13.8: tabel laporan tidak melebarkan layar HP (420 px; kolom banyak digulir di dalam kartu)', await lebarPas());
+  await p.screenshot({ path: OUT + '/v138-prod-shift.png', fullPage: true });
+  await p.click('#btnLmPdf'); await p.waitForSelector('#lmHasil a', { timeout: 15000 }); await W(300);
+  ok('v13.8: PDF rekap shift siap (LAP/PROD_SHIFT/…) dengan WhatsApp dan Salin link', /PDF siap: LAP\/PROD_SHIFT\//.test(await T('#lmHasil')) && /WhatsApp/.test(await T('#lmHasil')) && /Salin link/.test(await T('#lmHasil')));
+  { const urlS = await p.$eval('#lmHasil a', a => a.href); const pl = await b.newPage({ viewport: { width: 1120, height: 800 } }); await pl.route('**/html2pdf*', r => r.fulfill({ path: H2P, contentType: 'application/javascript' }));
+    await pl.goto(urlS); await pl.waitForTimeout(800);
+    const tl = (await pl.textContent('body')).replace(/\s+/g, ' ');
+    ok('v13.8: halaman Rekap Laporan Shift: lembar A4 mendatar, kotak ringkasan, tabel bernomor dengan Bahan masuk (kg) dan Total, tombol Download PDF',
+      (await pl.$eval('#lembar', e => e.classList.contains('lebar'))) && /REKAP LAPORAN SHIFT/.test(tl) && /Jumlah shift/.test(tl) && /Bahan masuk/.test(tl) && /Download PDF/.test(tl) && /Total/.test(tl), tl.slice(0, 500));
+    await pl.screenshot({ path: OUT + '/v138-dok-shift.png', fullPage: true });
+    await pl.close(); }
+  await p.click('#segRepStok'); await p.waitForSelector('#lmJenis'); await W(600);
+  ok('v13.8: tab Stok: hanya laporan stok (posisi, mutasi, kartu stok, rusak); tab lain tidak ikut', (await opsi()).join() === ',STOK_POSISI,STOK_MUTASI,STOK_KARTU,STOK_RUSAK' && !(await hidden('#repBody')));
+  await p.selectOption('#lmJenis', 'STOK_KARTU'); await p.waitForSelector('#lmItem'); await p.waitForSelector('#lmIsi .kpis', { timeout: 15000 }); await W(600);
+  ok('v13.8: Kartu stok: pilih barang (tanpa "Semua"), saldo awal / masuk / keluar / saldo akhir, baris "Saldo awal"',
+    !(await p.$$eval('#lmItem option', o => o.some(x => x.value === '')) ) && /Saldo akhir/.test(await T('#lmIsi')) && /Saldo awal/.test(await T('#lmIsi .lap-tabel')));
+  await p.click('#segRepBeli'); await p.waitForSelector('#lmJenis'); await W(400);
+  await p.selectOption('#lmJenis', 'BELI_TERIMA'); await p.waitForSelector('#lmIsi .kpis', { timeout: 15000 }); await W(1000);
+  ok('v13.8: tab Beli → Rekap barang masuk: pilihan supplier terisi dari data', (await p.$$eval('#lmPihak option', o => o.map(x => x.value))).includes(SUP6) && !!(await p.$('#lmItem')));
+  await p.selectOption('#lmPihak', SUP6); await W(1500);
+  ok('v13.8: saring supplier → hanya supplier uji, baris "Filter: <supplier>"', (await p.$$eval('#lmIsi .lap-tabel tbody tr:not(.jml)', r => r.map(x => x.children[1].textContent))).every(n => n === SUP6) && (await T('#lmIsi')).includes('Filter: ' + SUP6));
+  await p.click('#segRepJual'); await p.waitForSelector('#lmJenis'); await W(400);
+  ok('v13.8: tab Jual: laporan jual saja (barang keluar, per customer, per barang, daftar SO, retur) dan tombol PDF rekap penjualan tetap ada',
+    (await opsi()).join() === ',JUAL_KIRIM,JUAL_CUSTOMER,JUAL_ITEM,JUAL_SO,JUAL_RETUR' && /PDF rekap penjualan/.test(await T('#repBody')));
+  await p.selectOption('#lmJenis', 'JUAL_SO'); await p.waitForSelector('#lmStatus'); await W(1200);
+  ok('v13.8: Daftar SO & sisa kirim: saringan customer dan status (belum / sebagian / lengkap)', (await p.$$eval('#lmStatus option', o => o.map(x => x.value).join())) === ',BELUM,SEBAGIAN,SELESAI' && !!(await p.$('#lmPihak')));
+  await p.selectOption('#lmJenis', ''); await W(1500);
+  ok('v13.8: kembali ke "Ringkasan di layar" → ringkasan Jual tampil lagi', !(await hidden('#repBody')) && !(await p.$('#lmSaring button')) && /PDF rekap penjualan/.test(await T('#repBody')));
+  for (const [tab, kode] of [['Daur', 'DAUR_BATCH'], ['Bulanan', 'LABA_BULAN'], ['Nilai', 'NILAI_STOK'], ['Prediksi', 'PERLU_BELI']]) {
+    await p.click('#segRep' + tab); await p.waitForSelector('#lmJenis'); await W(300);
+    ok('v13.8: tab ' + tab + ' punya laporan ' + kode, (await opsi()).includes(kode), await opsi());
+  }
+  await p.click('#segRepBulanan'); await p.waitForSelector('#lmJenis'); await p.selectOption('#lmJenis', 'LABA_BULAN'); await p.waitForSelector('#lmBulan'); await p.waitForSelector('#lmIsi .kpis', { timeout: 15000 }); await W(500);
+  ok('v13.8: Laba kotor bulanan: pilihan bulan, Penjualan / COGS / Laba kotor', /Laba kotor/.test(await T('#lmIsi')) && /COGS/.test(await T('#lmIsi')) && (await p.$$eval('#lmBulan option', o => o.length)) === 24);
+  await p.selectOption('#lmJenis', ''); await W(300);
+  ok('v13.8: Yansen (tanpa modul Manajemen): tab Opname tersembunyi', await hidden('#segRepOpname'));
+  ok('v13.8: login Admin', /Admin/.test(await login('Admin', '1234')));
+  await p.click('#nav-report'); await W(600);
+  ok('v13.8: Admin: tab Opname tampil di menu Laporan', !(await hidden('#segRepOpname')) && (await T('#segRepOpname')) === 'Opname');
+  await p.click('#segRepOpname'); await p.waitForSelector('#lmIsi .kpis, #lmIsi .empty', { timeout: 15000 }); await W(600);
+  ok('v13.8: tab Opname langsung membuka laporan (tanpa "Ringkasan"): hasil opname gudang, selisih per barang, opname produksi',
+    (await opsi()).join() === 'OPN_GUDANG,OPN_SELISIH,OPN_PRODUKSI' && (await hidden('#repBody')) && /Sesi hitung/.test(await T('#lmIsi')));
+  await p.screenshot({ path: OUT + '/v138-opname.png', fullPage: true });
+  ok('v13.8: tab Opname tidak melebar di HP', await lebarPas());
+  await p.click('#segRepProduksi'); await W(800);
+  await login('Yansen', '2211');
+
   /* ---- akses: SO saja, staf, dan keluar ---- */
   ok('v13.6: login Deny (SO saja)', /Deny/.test(await login('Deny', '3322')));
   ok('v13.6/v13.7: Deny: tile Keuangan dan tab Laporan → Keuangan tersembunyi, boleh lihat status bayar SO, tidak boleh mencatat', (await hidden('#tileKas')) && (await hidden('#segRepKeu')) && await p.evaluate(() => S.ctx.bisaKeuangan === false && S.ctx.lihatBayarSo === true && S.ctx.lihatBayarPo === false));
@@ -1051,12 +1108,13 @@ ok('setelah reload: sesi tetap & stok dari SQLite', await p.evaluate(() => S.ctx
   ok('v13.6: server menolak Deny mencatat / mengubah / membatalkan pembayaran dan membuka layar keuangan', (await p.evaluate((no) => panggil('simpanKas', [{ jenis: 'SO', ref: no, jumlah: 1000 }, S.ident]).then(() => false, () => true), so6.noSo)) && (await p.evaluate(() => panggil('daftarKas', [S.ident, {}]).then(() => false, () => true))) && (await p.evaluate(() => panggil('laporanKeuangan', [S.ident, { jenis: 'PIUTANG' }]).then(() => false, () => true))) && (await p.evaluate((no) => panggil('perjalananDok', ['PO', no, S.ident]).then(() => false, () => true), po6.noPo)));
   ok('v13.6: login staf gudang', /Gudang Uji/.test(await login('Gudang Uji', '9999')));
   ok('v13.6: staf: tile Keuangan tersembunyi; server menolak daftar kas, laporan keuangan, perjalanan SO / PO', (await hidden('#tileKas')) && (await p.evaluate(() => panggil('daftarKas', [S.ident, {}]).then(() => false, () => true))) && (await p.evaluate(() => panggil('laporanKeuangan', [S.ident, { jenis: 'KAS' }]).then(() => false, () => true))) && (await p.evaluate((no) => panggil('perjalananDok', ['SO', no, S.ident]).then(() => false, () => true), so6.noSo)));
+  ok('v13.8: staf: tidak ada laporan PDF di menu Laporan; server menolak laporan per tab', await p.evaluate(() => (S.ctx.katalogLap || []).length === 0) && (await p.evaluate(() => panggil('laporanMenu', [S.ident, { kode: 'STOK_POSISI' }]).then(() => false, () => true))) && (await p.evaluate(() => panggil('buatLaporanMenu', [{ kode: 'NILAI_STOK' }, S.ident]).then(() => false, () => true))));
   const ctxStaf = await p.evaluate(() => JSON.stringify(S.ctx));
   ok('v13.6: konteks staf tidak membawa angka pembayaran (tanpa "bayar", tanpa Rp)', !/"bayar"|"dibayar"|"sisa":\d{5,}/.test(ctxStaf) && !/Rp\s?\d/.test(await p.evaluate(() => document.body.innerText)));
   await login('Yansen', '2211');
   await p.click('#tileKas'); await W(500); await p.click('#segKasLain'); await p.waitForSelector('#kasIsi .kas-baris'); await W(400);
   await p.evaluate(() => keluar()); await W(400);
-  ok('v13.6: keluar() mengosongkan layar keuangan, perjalanan, form bayar, dan cache SO / PO', await p.evaluate(() => ['kasBody', 'jalanBody', 'bayarBody', 'soBody', 'poBody'].every(id => !/Rp\s?\d/.test(document.getElementById(id).textContent)) && !S.kas && !S.soSemua && !S.poSemua && !S.jalan && !S.bayar && !S.lapKeu));
+  ok('v13.6: keluar() mengosongkan layar keuangan, perjalanan, form bayar, dan cache SO / PO', await p.evaluate(() => ['kasBody', 'jalanBody', 'bayarBody', 'soBody', 'poBody'].every(id => !/Rp\s?\d/.test(document.getElementById(id).textContent)) && !S.kas && !S.soSemua && !S.poSemua && !S.jalan && !S.bayar && !S.lapKeu && !S.lapM && document.getElementById('repPilih').textContent === ''));
   await login('Yansen', '2211');
   /* bersih-bersih uji: PO & SO v13.6 dihapus (pengiriman / penerimaan ikut batal) */
   await rpc('hapusPo', [po6.noPo, 'bersih uji e2e v13.6']).catch(() => 0);

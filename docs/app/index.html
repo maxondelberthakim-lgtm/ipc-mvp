@@ -645,6 +645,9 @@ nav button.ditekan .g{transform:scale(.88)}
 .lap-tabel td.n,.lap-tabel th.n{text-align:right;white-space:nowrap}
 .lap-tabel tr.sub td{color:var(--muted);font-size:12.5px;border-top:0;padding-top:0}
 .lap-tabel tr.jml td{font-weight:700;border-top:1.5px solid var(--ink-2)}
+/* v13.8: tabel laporan per tab — kolom banyak digulir ke samping di HP */
+.lm-gulir{overflow-x:auto;-webkit-overflow-scrolling:touch;margin:0 -2px}
+.lm-tabel th{white-space:nowrap}
 .lap-grup{font-size:14.5px;font-weight:700;margin:16px 0 4px}
 
 @media (prefers-reduced-motion:reduce){
@@ -1270,6 +1273,7 @@ nav button.ditekan .g{transform:scale(.88)}
     <div class="seg">
       <button id="segRepProduksi" class="on" onclick="segRep('produksi')" data-i18n="segProduksi">Produksi</button>
       <button id="segRepStok" onclick="segRep('stok')" data-i18n="segStok">Stok</button>
+      <button id="segRepOpname" class="hide" onclick="segRep('opname')" data-i18n="segRepOpname">Opname</button>
       <button id="segRepBeli" onclick="segRep('beli')" data-i18n="segBeli">Beli</button>
       <button id="segRepJual" onclick="segRep('jual')" data-i18n="segJual">Jual</button>
       <button id="segRepKeu" class="hide" onclick="segRep('keu')" data-i18n="segKeu">Keuangan</button>
@@ -1279,6 +1283,7 @@ nav button.ditekan .g{transform:scale(.88)}
       <button id="segRepPrediksi" class="hide" onclick="segRep('prediksi')" data-i18n="segPrediksi">Perlu beli</button>
       <button id="segRepEkspor" class="hide" onclick="segRep('ekspor')" data-i18n="segEkspor">Ekspor</button>
     </div>
+    <div id="repPilih"></div>
     <div id="repBody"><div class="load">…</div></div>
   </section>
 
@@ -2295,6 +2300,7 @@ function ambilTanggal(id){ var el = $(id); return el && el.value ? el.value : ''
 function keluar(){
   try{ localStorage.removeItem('ipc_nama'); localStorage.removeItem('ipc_pin'); }catch(e){}
   S.ident = { nama:'', pin:'' }; S.ctx = null;
+  S.lapPilih = {}; S.lapM = null; if ($('repPilih')) $('repPilih').innerHTML = '';   // v13.8: laporan PDF per tab (bisa berisi rupiah)
   $('hdrUser').textContent = '';
   /* v9: kosongkan layar hasil/daftar yang mungkin memuat harga — supaya akun berikutnya di HP yang sama tidak melihat sisa tampilan akun sebelumnya */
   ['daurHasil','repBody','admBody','poBody','soBody','daurDone','daurList','daurDetailBody','rusakRiwayat','shiftRows','shiftRep','daurFinHead','dokHasil','dokDaftar','waSub','dokSub','doDaftar','doHasil','kirimBody','daurSiap','daurFoto','jalanBody','bayarBody','kasBody'].forEach(function(id){ var el=$(id); if (el) el.innerHTML=''; });
@@ -2407,6 +2413,8 @@ function muatKonteks(diam){
     var db = $('daurBadge'); if (db){ db.textContent = c.ringkasan.daurBerjalan || ''; db.classList.toggle('hide', !c.ringkasan.daurBerjalan); }
     var se = $('segRepEkspor'); if (se) se.classList.toggle('hide', !c.lihatHpp);
     var sk = $('segRepKeu'); if (sk) sk.classList.toggle('hide', !c.bisaKeuangan);   // v13.7: laporan keuangan PDF di menu Laporan
+    var so8 = $('segRepOpname'); if (so8) so8.classList.toggle('hide', !(c.katalogLap || []).some(function(k){ return k.menu === 'opname'; }));   // v13.8
+    if (S.repTab === 'opname' && so8 && so8.classList.contains('hide')) S.repTab = 'produksi';
     ['segAdmOpname','segAdmSku','segAdmAkt','segAdmBackup'].forEach(function(id){ var el=$(id); if (el) el.classList.toggle('hide', !md.MANAJEMEN); });
     var sop = $('segAdmOpprod'); if (sop) sop.classList.toggle('hide', !(md.PRODUKSI || md.MANAJEMEN));
     if (!md.MANAJEMEN && S.admTab === 'opname') S.admTab = (md.PRODUKSI ? 'opprod' : c.bisaAdmin ? 'rekon' : 'opname');
@@ -4987,11 +4995,13 @@ function fotoDoTerpilih(ev){
    ================================================================= */
 function segRep(tab){
   S.repTab = tab; sembunyiTip(0); GANTI_LAYAR++;
-  ['produksi','stok','beli','jual','keu','daur','bulanan','nilai','prediksi','ekspor'].forEach(function(x){
+  ['produksi','stok','opname','beli','jual','keu','daur','bulanan','nilai','prediksi','ekspor'].forEach(function(x){
     var id = 'segRep' + x.charAt(0).toUpperCase() + x.slice(1);
     var el = $(id); if (el) el.classList.toggle('on', x===tab);
   });
   $('repBody').innerHTML = '<div class="load">…</div>';
+  /* v13.8: pilihan "Laporan & PDF" di atas setiap tab; laporan yang dipilih menggantikan ringkasan layar */
+  if (gambarPilihLap(tab)) return;
   if (tab==='produksi') repProduksi('repBody', S.repBulan);
   if (tab==='stok')  repStok();
   if (tab==='beli')  repBeli();
@@ -6243,6 +6253,9 @@ Object.assign(T.id, {
   lapTanpaSo:'{kg} kg barang keluar tanpa SO pada rentang ini: tidak ada harganya, tidak ikut rekap.', lapTanpaPo:'{kg} kg barang masuk tanpa PO pada rentang ini: tidak ada harganya, tidak ikut rekap.',
   lapTotalJual:'Total penjualan', lapKgJual:'Kg terjual', lapTotalBeli:'Total pembelian', lapBeli:'beli',
   btnLapRekapJual:'PDF rekap penjualan', btnLapRekapBeli:'PDF rekap pembelian',
+  /* v13.8: laporan per tab */
+  segRepOpname:'Opname', lmPilih:'Laporan & PDF', lmRingkas:'Ringkasan di layar', lmBulan:'Bulan', lmPosisi:'Posisi per tanggal', lmShift:'Shift', lmSemuaShift:'Semua shift', lmKategori:'Kategori', lmSemuaKat:'Semua kategori', lmBarang:'Barang', lmSemuaBarang:'Semua barang', lmStatusDok:'Status', lmStBelum:'Belum jalan sama sekali', lmStSebagian:'Baru sebagian', lmStSelesai:'Sudah lengkap', lmFilter:'Filter', lmPotong:'Layar menampilkan {n} baris pertama; PDF berisi semua.',
+  lmPROD_SHIFT:'Rekap laporan shift', lmPROD_HARIAN:'Produksi per hari', lmPROD_OPERATOR:'Hasil per operator', lmPROD_BAHAN:'Pemakaian bahan baku', lmPROD_KUALITAS:'Hasil per kualitas', lmPROD_SUSUT:'Produksi, BS & susut bulanan', lmSTOK_POSISI:'Posisi stok (per tanggal)', lmSTOK_MUTASI:'Mutasi stok (awal, masuk, keluar, akhir)', lmSTOK_KARTU:'Kartu stok per barang', lmSTOK_RUSAK:'Barang rusak', lmOPN_GUDANG:'Hasil stock opname gudang', lmOPN_SELISIH:'Selisih opname per barang', lmOPN_PRODUKSI:'Opname produksi', lmBELI_TERIMA:'Rekap barang masuk (kg)', lmBELI_SUPPLIER:'Barang masuk per supplier', lmBELI_PO:'Daftar PO & sisa', lmBELI_RETUR:'Retur ke supplier', lmJUAL_KIRIM:'Rekap barang keluar (kg)', lmJUAL_CUSTOMER:'Barang keluar per customer', lmJUAL_ITEM:'Barang keluar per barang', lmJUAL_SO:'Daftar SO & sisa kirim', lmJUAL_RETUR:'Retur dari customer', lmDAUR_BATCH:'Rekap daur ulang (chassen)', lmDAUR_BERJALAN:'BS yang masih di chassen', lmLABA_BULAN:'Laba kotor bulanan', lmLABA_TAHUN:'Laba kotor per bulan (setahun)', lmNILAI_STOK:'Nilai persediaan (per tanggal)', lmPERLU_BELI:'Perkiraan kebutuhan bahan',
   lapJenis:'Laporan', lapDari:'Dari', lapSampai:'Sampai', lapBuatPdf:'Buat PDF', lapBukaPdf:'Buka / unduh PDF', lapSalin:'Salin link', lapWa:'Kirim lewat WhatsApp', lapSiap:'PDF siap: {nomor}',
   lapTotalPiutang:'Total piutang', lapTotalHutang:'Total hutang', lapLewat:'Sudah lewat jatuh tempo', lapUangMuka:'Uang muka (sudah bayar, barang belum jalan)', lapMasuk:'Uang masuk', lapKeluar:'Uang keluar', lapBersih:'Selisih',
   lapKosong:'Tidak ada data untuk laporan ini.', lapTotal:'Total', lapCicilan:'Pembayaran', lapPer:'Posisi hari ini', lapWaPesan:'{judul} {perusahaan}\n{link}',
@@ -6286,6 +6299,9 @@ Object.assign(T.en, {
   lapTanpaSo:'{kg} kg shipped without an SO in this range: no price, not in the recap.', lapTanpaPo:'{kg} kg received without a PO in this range: no price, not in the recap.',
   lapTotalJual:'Total sales', lapKgJual:'Kg sold', lapTotalBeli:'Total purchases', lapBeli:'bought',
   btnLapRekapJual:'Sales recap PDF', btnLapRekapBeli:'Purchase recap PDF',
+  /* v13.8: laporan per tab */
+  segRepOpname:'Stock count', lmPilih:'Reports & PDF', lmRingkas:'On-screen summary', lmBulan:'Month', lmPosisi:'Position on date', lmShift:'Shift', lmSemuaShift:'All shifts', lmKategori:'Category', lmSemuaKat:'All categories', lmBarang:'Item', lmSemuaBarang:'All items', lmStatusDok:'Status', lmStBelum:'Not started', lmStSebagian:'Partly done', lmStSelesai:'Complete', lmFilter:'Filter', lmPotong:'Showing the first {n} rows; the PDF has all of them.',
+  lmPROD_SHIFT:'Shift report recap', lmPROD_HARIAN:'Production per day', lmPROD_OPERATOR:'Output per operator', lmPROD_BAHAN:'Raw material used', lmPROD_KUALITAS:'Output per quality', lmPROD_SUSUT:'Monthly production, BS & loss', lmSTOK_POSISI:'Stock position (by date)', lmSTOK_MUTASI:'Stock movement (opening, in, out, closing)', lmSTOK_KARTU:'Stock card per item', lmSTOK_RUSAK:'Damaged goods', lmOPN_GUDANG:'Warehouse count results', lmOPN_SELISIH:'Count differences per item', lmOPN_PRODUKSI:'Production count', lmBELI_TERIMA:'Goods received (kg)', lmBELI_SUPPLIER:'Received per supplier', lmBELI_PO:'PO list & outstanding', lmBELI_RETUR:'Returns to supplier', lmJUAL_KIRIM:'Goods shipped (kg)', lmJUAL_CUSTOMER:'Shipped per customer', lmJUAL_ITEM:'Shipped per item', lmJUAL_SO:'SO list & left to ship', lmJUAL_RETUR:'Customer returns', lmDAUR_BATCH:'Recycling recap (chassen)', lmDAUR_BERJALAN:'BS still at the chassen', lmLABA_BULAN:'Monthly gross profit', lmLABA_TAHUN:'Gross profit per month (year)', lmNILAI_STOK:'Inventory value (by date)', lmPERLU_BELI:'Material needs forecast',
   lapJenis:'Report', lapDari:'From', lapSampai:'To', lapBuatPdf:'Make PDF', lapBukaPdf:'Open / download PDF', lapSalin:'Copy link', lapWa:'Send via WhatsApp', lapSiap:'PDF ready: {nomor}',
   lapTotalPiutang:'Total receivables', lapTotalHutang:'Total payables', lapLewat:'Already overdue', lapUangMuka:'Advances (paid, goods not moved yet)', lapMasuk:'Money in', lapKeluar:'Money out', lapBersih:'Difference',
   lapKosong:'No data for this report.', lapTotal:'Total', lapCicilan:'Payment', lapPer:'Position today', lapWaPesan:'{judul} {perusahaan}\n{link}',
@@ -6774,6 +6790,154 @@ function buatLapPdf(){
       '<div class="langkah"><a class="btn besar" href="'+esc(url)+'" target="_blank" rel="noopener" style="text-decoration:none">'+ikon('dokumen')+esc(t('lapBukaPdf'))+'</a>' +
       '<div class="langkah dua" style="margin-top:0"><button class="btn sec" onclick="window.open(\'https://wa.me/?text=\'+encodeURIComponent(S.lapKeu.pdf.pesan),\'_blank\')">'+ikon('chat')+esc(t('lapWa'))+'</button>' +
       '<button class="btn sec" onclick="salinTeks(S.lapKeu.pdf.url)">'+ikon('salin')+esc(t('lapSalin'))+'</button></div></div>';
+  }).catch(function(e){ sibuk(btn, false, teks); toast(e.message, 'bad'); });
+}
+
+/* ================= v13.8 (James 10 Des): Laporan & PDF di setiap tab menu Laporan =================
+   Setiap tab punya daftar laporannya sendiri (dari server: getKonteks().katalogLap, sudah disaring per akun).
+   Pilihan pertama "Ringkasan di layar" = layar lama tab itu, tidak berubah. Laporan yang dipilih tampil di #repPilih,
+   ringkasan (#repBody) disembunyikan, jadi isi ringkasan yang terlambat datang tidak menimpa laporan. */
+function katLap(tab){ return ((S.ctx && S.ctx.katalogLap) || []).filter(function(k){ return k.menu === tab; }); }
+function lapMenuKode(tab){
+  var daftar = katLap(tab); if (!daftar.length) return '';
+  S.lapPilih = S.lapPilih || {};
+  var k = S.lapPilih[tab] || (tab === 'opname' ? daftar[0].kode : '');
+  return daftar.some(function(x){ return x.kode === k; }) ? k : '';
+}
+function gambarPilihLap(tab){
+  var el = $('repPilih'), daftar = katLap(tab), kode = lapMenuKode(tab);
+  $('repBody').classList.toggle('hide', !!kode);
+  if (!el) return false;
+  if (!daftar.length){ el.innerHTML = ''; return false; }
+  el.innerHTML = '<div class="card lap-saring" id="lmKartu"><div class="field"'+(kode ? '' : ' style="margin-bottom:0"')+'><label for="lmJenis">'+esc(t('lmPilih'))+'</label><select id="lmJenis" onchange="pilihLapMenu()">' +
+    (tab === 'opname' ? '' : '<option value="">'+esc(t('lmRingkas'))+'</option>') +
+    daftar.map(function(x){ return '<option value="'+x.kode+'"'+(x.kode === kode ? ' selected' : '')+'>'+esc(t('lm' + x.kode))+'</option>'; }).join('') + '</select></div>' +
+    '<div id="lmSaring"></div></div><div id="lmIsi"></div>';
+  if (kode) lapMenuUI(tab, kode);
+  return !!kode;
+}
+function pilihLapMenu(){ S.lapPilih = S.lapPilih || {}; S.lapPilih[S.repTab] = $('lmJenis').value; if (S.lapM) S.lapM.pdf = null; segRep(S.repTab); }
+function lapMKat(kode){ return ((S.ctx && S.ctx.katalogLap) || []).filter(function(k){ return k.kode === kode; })[0] || { saring: [] }; }
+function bulanOpsi(pilih){
+  var h = hariIniStr(), y = Number(h.slice(0, 4)), m = Number(h.slice(5, 7)), o = '';
+  for (var i = 0; i < 24; i++){
+    var b = y + '-' + (m < 10 ? '0' : '') + m;
+    o += '<option value="'+b+'"'+(b === pilih ? ' selected' : '')+'>'+esc(namaBulanPanjang(b) + ' ' + y)+'</option>';
+    if (--m < 1){ m = 12; y--; }
+  }
+  return o;
+}
+function lapMenuUI(tab, kode){
+  var st = S.lapM = S.lapM || {}, kat = lapMKat(kode), sr = kat.saring, ada = function(x){ return sr.indexOf(x) >= 0; };
+  st.dari = st.dari || awalBulanStr(); st.sampai = st.sampai || hariIniStr(); st.tahun = st.tahun || hariIniStr().slice(0, 4);
+  st.bulan = st.bulan || hariIniStr().slice(0, 7); st.tanggal = st.tanggal || hariIniStr();
+  var items = ((S.ctx && S.ctx.items) || []).slice().sort(function(a, b){ return String(a.nama).localeCompare(String(b.nama)); });
+  if (kode === 'STOK_KARTU' && !items.some(function(x){ return x.kode === st.item; })) st.item = items.length ? items[0].kode : '';
+  var bl = bulanLaluRentang(), ini = { dari: awalBulanStr(), sampai: hariIniStr() }, th = { dari: hariIniStr().slice(0, 4) + '-01-01', sampai: hariIniStr() };
+  var cocok = function(r){ return st.dari === r.dari && st.sampai === r.sampai; };
+  var chip = function(r, label, k){ return '<button type="button" id="lmCepat'+k+'" class="'+(cocok(r) ? 'on' : '')+'" aria-pressed="'+(cocok(r) ? 'true' : 'false')+'" onclick="lapMRentang(\''+r.dari+'\',\''+r.sampai+'\')">'+esc(t(label))+'</button>'; };
+  var pilih = function(id, label, ops, nilai){ return '<div class="field"><label for="'+id+'">'+esc(t(label))+'</label><select id="'+id+'" onchange="ubahLapMenu()">' +
+    ops.map(function(o){ return '<option value="'+esc(o[0])+'"'+(String(o[0]) === String(nilai || '') ? ' selected' : '')+'>'+esc(o[1])+'</option>'; }).join('') + '</select></div>'; };
+  var pihakKey = ada('supplier') ? 'supplier' : ada('customer') ? 'customer' : '';
+  var tahunIni = Number(hariIniStr().slice(0, 4)), opsTahun = [];
+  for (var y = tahunIni; y >= tahunIni - 3; y--) opsTahun.push([String(y), String(y)]);
+  var h = (ada('rentang') ? '<div class="saring">' + chip(ini, 'lapBulanIni', 'Ini') + chip(bl, 'lapBulanLalu', 'Lalu') + chip(th, 'lapTahunIni', 'Tahun') + '</div>' +
+      '<div class="rentang"><input type="date" id="lmDari" aria-label="'+esc(t('lapDari'))+'" value="'+esc(st.dari)+'" onchange="ubahLapMenu()"><input type="date" id="lmSampai" aria-label="'+esc(t('lapSampai'))+'" value="'+esc(st.sampai)+'" onchange="ubahLapMenu()"></div>' : '') +
+    (ada('bulan') ? '<div class="field"><label for="lmBulan">'+esc(t('lmBulan'))+'</label><select id="lmBulan" onchange="ubahLapMenu()">'+bulanOpsi(st.bulan)+'</select></div>' : '') +
+    (ada('tahun') ? pilih('lmTahun', 'lapTahun', opsTahun, st.tahun) : '') +
+    (ada('tanggal') ? '<div class="field"><label for="lmTanggal">'+esc(t('lmPosisi'))+'</label><input type="date" id="lmTanggal" max="'+hariIniStr()+'" value="'+esc(st.tanggal)+'" onchange="ubahLapMenu()"></div>' : '') +
+    (ada('shift') ? pilih('lmShift', 'lmShift', [['', t('lmSemuaShift')], ['1', 'Shift 1'], ['2', 'Shift 2']], st.shift) : '') +
+    (ada('kategori') ? pilih('lmKategori', 'lmKategori', [['', t('lmSemuaKat')], ['BAHAN_BAKU', t('segStokBAHAN_BAKU')], ['ROLL', t('segStokROLL')], ['BARANG_JADI', t('segStokBARANG_JADI')], ['SCRAP', t('segStokSCRAP')]], st.kategori) : '') +
+    (ada('item') ? pilih('lmItem', 'lmBarang', (kode === 'STOK_KARTU' ? [] : [['', t('lmSemuaBarang')]]).concat(items.map(function(x){ return [x.kode, x.nama]; })), st.item) : '') +
+    (pihakKey ? '<div class="field"><label for="lmPihak">'+esc(t(pihakKey === 'supplier' ? 'lapSupplier' : 'lapCustomer'))+'</label><select id="lmPihak" onchange="ubahLapMenu()"><option value="">'+esc(t('lapSemua'))+'</option>' +
+      (st[pihakKey] ? '<option value="'+esc(st[pihakKey])+'" selected>'+esc(st[pihakKey])+'</option>' : '') + '</select></div>' : '') +
+    (ada('statusDok') ? pilih('lmStatus', 'lmStatusDok', [['', t('lapSemua')], ['BELUM', t('lmStBelum')], ['SEBAGIAN', t('lmStSebagian')], ['SELESAI', t('lmStSelesai')]], st.status) : '') +
+    '<button class="btn besar" id="btnLmPdf" onclick="buatLapMenuPdf()">'+ikon('unduh')+esc(t('lapBuatPdf'))+'</button><div id="lmHasil"></div>';
+  $('lmSaring').innerHTML = h;
+  $('lmIsi').innerHTML = '<div class="load">…</div>';
+  panggil('laporanMenu', [S.ident, lapMenuMinta(kode)]).then(function(d){
+    if (S.view !== 'report' || S.repTab !== tab || lapMenuKode(tab) !== kode || !$('lmIsi') || d.kode !== kode) return;
+    var sel = $('lmPihak');
+    if (sel && d.pihakList){
+      var ada2 = {}; d.pihakList.forEach(function(n){ if (n) ada2[n] = 1; }); if (st[pihakKey]) ada2[st[pihakKey]] = 1;
+      sel.innerHTML = '<option value="">'+esc(t('lapSemua'))+'</option>' + Object.keys(ada2).sort(function(a, b){ return a.localeCompare(b); })
+        .map(function(n){ return '<option value="'+esc(n)+'"'+(n === st[pihakKey] ? ' selected' : '')+'>'+esc(n)+'</option>'; }).join('');
+    }
+    $('lmIsi').innerHTML = lapMenuHtml(d); pasangGrafik($('lmIsi'));
+  }).catch(function(e){ if ($('lmIsi')) $('lmIsi').innerHTML = '<div class="banner bad">'+esc(e.message)+'</div>'; });
+}
+function lapMenuMinta(kode){
+  var st = S.lapM || {}, sr = lapMKat(kode).saring, ada = function(x){ return sr.indexOf(x) >= 0; }, p = { kode: kode };
+  if (ada('rentang')){ p.dari = st.dari; p.sampai = st.sampai; }
+  if (ada('bulan')) p.bulan = st.bulan;
+  if (ada('tahun')) p.tahun = st.tahun;
+  if (ada('tanggal')) p.tanggal = st.tanggal;
+  if (ada('shift')) p.shift = st.shift || '';
+  if (ada('kategori')) p.kategori = st.kategori || '';
+  if (ada('item')) p.item = st.item || '';
+  if (ada('supplier')) p.pihak = st.supplier || '';
+  if (ada('customer')) p.pihak = st.customer || '';
+  if (ada('statusDok')) p.status = st.status || '';
+  return p;
+}
+function ubahLapMenu(){
+  var st = S.lapM, kode = lapMenuKode(S.repTab), sr = lapMKat(kode).saring;
+  if ($('lmDari')) st.dari = $('lmDari').value || awalBulanStr();
+  if ($('lmSampai')) st.sampai = $('lmSampai').value || hariIniStr();
+  if ($('lmBulan')) st.bulan = $('lmBulan').value;
+  if ($('lmTahun')) st.tahun = $('lmTahun').value;
+  if ($('lmTanggal')) st.tanggal = $('lmTanggal').value || hariIniStr();
+  if ($('lmShift')) st.shift = $('lmShift').value;
+  if ($('lmKategori')) st.kategori = $('lmKategori').value;
+  if ($('lmItem')) st.item = $('lmItem').value;
+  if ($('lmPihak')) st[sr.indexOf('supplier') >= 0 ? 'supplier' : 'customer'] = $('lmPihak').value;
+  if ($('lmStatus')) st.status = $('lmStatus').value;
+  st.pdf = null;
+  lapMenuUI(S.repTab, kode);
+}
+function lapMRentang(dari, sampai){ S.lapM.dari = dari; S.lapM.sampai = sampai; S.lapM.pdf = null; lapMenuUI(S.repTab, lapMenuKode(S.repTab)); }
+var LM_MAKS_BARIS = 300;
+function lapMSel(v, f){
+  if (v === '' || v === null || v === undefined) return '';
+  if (f === 'tgl') return esc(tglPendek(v));
+  if (f === 'rp') return esc(rp(v));
+  if (f === 'kg' || f === 'n') return esc(n2(v));
+  if (f === 'pct') return esc(n2(v)) + ' %';
+  return esc(v);
+}
+function lapMenuHtml(d){
+  var kanan = function(f){ return f === 'kg' || f === 'rp' || f === 'n' || f === 'pct'; };
+  var ikonF = { kg:'kotak', rp:'koin', pct:'grafik', n:'nota' };
+  var h = d.ringkas.length ? '<div class="kpis">' + d.ringkas.map(function(r, i){
+    return kpiHtml({ ikon: ikonF[r.fmt] || 'nota', label: r.label, nilai: r.nilai, fmt: r.fmt === 'rp' ? 'rp' : '', satuan: r.fmt === 'kg' ? 'kg' : r.fmt === 'pct' ? '%' : r.fmt === 'rp' ? undefined : '',
+                     buruk: Number(r.nilai) < 0, lebar: d.ringkas.length % 2 === 1 && i === 0 });
+  }).join('') + '</div>' : '';
+  if (d.saring && d.saring.teks) h += '<div class="hint" style="margin:0 0 10px">'+esc(t('lmFilter'))+': '+esc(d.saring.teks)+'</div>';
+  var adaBaris = d.tabel.some(function(tb){ return tb.baris.length; });
+  if (!adaBaris) return h + '<div class="empty"><span class="g">'+ikon('nota')+'</span>'+esc(t('lapKosong'))+'</div>';
+  h += d.tabel.map(function(tb){
+    var kol = tb.kolom, lebar = kol.length > 4, baris = tb.baris.slice(0, LM_MAKS_BARIS);
+    return '<div class="card">' + (tb.judul ? '<h2 style="margin-bottom:6px">'+esc(tb.judul)+'</h2>' : '') +
+      '<div class="lm-gulir"><table class="lap-tabel lm-tabel"'+(lebar ? ' style="min-width:'+Math.min(1100, kol.length * 88)+'px"' : '')+'><thead><tr>' +
+      kol.map(function(c){ return '<th'+(kanan(c.fmt) ? ' class="n"' : '')+'>'+esc(c.label)+'</th>'; }).join('') + '</tr></thead><tbody>' +
+      (baris.length ? baris.map(function(b){ return '<tr>' + kol.map(function(c, j){
+        return '<td'+(kanan(c.fmt) ? ' class="n"' : '')+((c.fmt === 'kg' || c.fmt === 'rp') && Number(b[j]) < 0 ? ' style="color:var(--danger)"' : '')+'>'+lapMSel(b[j], c.fmt)+'</td>'; }).join('') + '</tr>'; }).join('')
+        : '<tr><td colspan="'+kol.length+'">'+esc(t('lapKosong'))+'</td></tr>') +
+      (tb.total && tb.baris.length ? '<tr class="jml">' + kol.map(function(c, j){ return '<td'+(kanan(c.fmt) ? ' class="n"' : '')+'>'+(j === 0 ? esc(tb.total[0]) : lapMSel(tb.total[j], c.fmt))+'</td>'; }).join('') + '</tr>' : '') +
+      '</tbody></table></div>' + (tb.baris.length > LM_MAKS_BARIS ? '<div class="hint">'+esc(t('lmPotong').replace('{n}', LM_MAKS_BARIS))+'</div>' : '') + '</div>';
+  }).join('');
+  return h + d.catatan.map(function(c){ return '<div class="hint" style="margin:6px 2px">'+esc(c)+'</div>'; }).join('');
+}
+function buatLapMenuPdf(){
+  var kode = lapMenuKode(S.repTab), btn = $('btnLmPdf'), teks = btn.innerHTML; sibuk(btn, true);
+  panggil('buatLaporanMenu', [lapMenuMinta(kode), S.ident]).then(function(r){
+    sibuk(btn, false, teks);
+    var url = urlDok(r.token), per = (S.dokPeng && S.dokPeng.perusahaan && S.dokPeng.perusahaan.nama) || '';
+    S.lapM.pdf = { url: url, pesan: t('lapWaPesan').replace('{judul}', r.judul).replace('{perusahaan}', per).replace('{link}', url).replace(/  +/g, ' ') };
+    $('lmHasil').innerHTML = '<div class="banner ok" style="margin-top:12px">'+esc(t('lapSiap').replace('{nomor}', r.nomor))+'</div>' +
+      '<div class="langkah"><a class="btn besar" id="lmBuka" href="'+esc(url)+'" target="_blank" rel="noopener" style="text-decoration:none">'+ikon('dokumen')+esc(t('lapBukaPdf'))+'</a>' +
+      '<div class="langkah dua" style="margin-top:0"><button class="btn sec" onclick="window.open(\'https://wa.me/?text=\'+encodeURIComponent(S.lapM.pdf.pesan),\'_blank\')">'+ikon('chat')+esc(t('lapWa'))+'</button>' +
+      '<button class="btn sec" onclick="salinTeks(S.lapM.pdf.url)">'+ikon('salin')+esc(t('lapSalin'))+'</button></div></div>';
   }).catch(function(e){ sibuk(btn, false, teks); toast(e.message, 'bad'); });
 }
 
